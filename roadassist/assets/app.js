@@ -2,8 +2,8 @@ import {
   initHero3D,
   initCarPothole3D,
   initDrivingTwin3D,
-} from "/roadassist/assets/scenes3d.js";
-import { ICONS, maneuverIconSvg } from "/roadassist/assets/icons.js";
+} from "/roadassist/assets/scenes3d.js?v=4";
+import { ICONS, maneuverIconSvg } from "/roadassist/assets/icons.js?v=4";
 
 const $ = (id) => document.getElementById(id);
 
@@ -283,6 +283,7 @@ function photoDataUrl(photo) {
   let cameraBusy = false;
   let cameraSessionId = 0;
   let lastDetections = [];
+  let lastCameraVoiceAt = 0;
   let pendingReportPhoto = null;
   let reportGpsAccuracy = null;
 
@@ -590,9 +591,10 @@ function photoDataUrl(photo) {
       }
     }
 
-    // 2. Include live camera / sample detections within 150 m
+    // 2. Include live camera / sample pothole detections within 150 m (exclude Manhole classId === 1)
     if (Array.isArray(lastDetections) && lastDetections.length) {
       for (const det of lastDetections) {
+        if (det?.classId === 1) continue;
         if (Number.isFinite(det?.distanceM) && det.distanceM <= 150) {
           nearby.push({
             distanceM: det.distanceM,
@@ -836,7 +838,6 @@ function photoDataUrl(photo) {
       const activeCount = allIncidents.filter((h) => !isRejectedOrResolved(h.status)).length;
       setDbBadge(`Neon DB · ${activeCount}`, "live");
       $("globe-pin-count").textContent = `${activeCount} active Neon incident(s)`;
-      carPothole3D?.updateIncidents(allIncidents);
       renderDatabaseStateBanner();
       drawHazards();
       renderDatabaseGrid();
@@ -1488,47 +1489,74 @@ function photoDataUrl(photo) {
     if (!keepStatus) setStatus("Navigation exited. Route preview remains on the map.");
   }
 
-  // Camera + YOLO detection pipeline
+  // Camera + YOLO11n real-time detection pipeline
+  function drawCornerBrackets(ctx, x, y, w, h, len) {
+    const L = Math.max(8, Math.min(len, w * 0.3, h * 0.3));
+    ctx.beginPath();
+    // Top-left
+    ctx.moveTo(x, y + L); ctx.lineTo(x, y); ctx.lineTo(x + L, y);
+    // Top-right
+    ctx.moveTo(x + w - L, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + L);
+    // Bottom-right
+    ctx.moveTo(x + w, y + h - L); ctx.lineTo(x + w, y + h); ctx.lineTo(x + w - L, y + h);
+    // Bottom-left
+    ctx.moveTo(x + L, y + h); ctx.lineTo(x, y + h); ctx.lineTo(x, y + h - L);
+    ctx.stroke();
+  }
+
   function paintCameraBoxes(boxes, customW, customH) {
     const w = customW || cameraVideo.videoWidth;
     const h = customH || cameraVideo.videoHeight;
     if (!w || !h) return;
-    cameraOverlay.width = w;
-    cameraOverlay.height = h;
+    if (cameraOverlay.width !== w) cameraOverlay.width = w;
+    if (cameraOverlay.height !== h) cameraOverlay.height = h;
     const ctx = cameraOverlay.getContext("2d");
     ctx.clearRect(0, 0, w, h);
 
-    const fontSize = Math.max(12, Math.round(w / 46));
+    const baseDim = Math.max(w, h);
+    const fontSize = Math.max(18, Math.round(baseDim / 26));
     ctx.font = `700 ${fontSize}px Inter, system-ui, sans-serif`;
-    const lw = Math.max(3, Math.round(w / 210));
+    const lw = Math.max(3, Math.round(baseDim / 220));
+    const bracketLw = Math.max(5, Math.round(baseDim / 130));
+    const bracketLen = Math.round(Math.min(w, h) * 0.06);
 
     for (const b of boxes) {
-      // Vivid green bounding box + corner brackets
-      ctx.strokeStyle = "#22c55e";
+      const isManhole = b.classId === 1;
+      const stroke = isManhole ? "#f59e0b" : "#22c55e";
+      const fillTint = isManhole ? "rgba(245, 158, 11, 0.14)" : "rgba(34, 197, 94, 0.14)";
+      const badgeBg = isManhole ? "rgba(217, 119, 6, 0.95)" : "rgba(22, 163, 74, 0.95)";
+      const textColor = isManhole ? "#1f1300" : "#04220f";
+      const label = b.label || "Pothole";
+
+      ctx.fillStyle = fillTint;
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+      ctx.strokeStyle = stroke;
       ctx.lineWidth = lw;
       ctx.strokeRect(b.x, b.y, b.w, b.h);
+      ctx.lineWidth = bracketLw;
+      drawCornerBrackets(ctx, b.x, b.y, b.w, b.h, bracketLen);
 
-      const line1 = `Pothole ${Math.round(b.confidence * 100)}% · Dist ${b.distanceM}m`;
-      const line2 = `H: ${b.heightCm}cm · Depth: ~${b.depthCm}cm`;
-      const textW = Math.max(ctx.measureText(line1).width, ctx.measureText(line2).width);
-      const padX = 8;
-      const lineH = Math.round(fontSize * 1.25);
-      const boxH = lineH * 2 + 8;
+      const line1 = `${label} ${Math.round(b.confidence * 100)}% · ${b.distanceM} m`;
+      const textW = ctx.measureText(line1).width;
+      const padX = Math.round(fontSize * 0.45);
+      const boxH = Math.round(fontSize * 1.45);
       const boxW = Math.min(w - 4, textW + padX * 2);
       const left = Math.max(2, Math.min(w - boxW - 2, b.x));
-      const top = b.y >= boxH + 4 ? b.y - boxH - 2 : Math.min(h - boxH - 2, b.y + 4);
+      const top = b.y >= boxH + 6 ? b.y - boxH - 4 : Math.min(h - boxH - 4, b.y + 4);
 
-      ctx.fillStyle = "rgba(22, 163, 74, 0.94)";
+      ctx.fillStyle = badgeBg;
       ctx.fillRect(left, top, boxW, boxH);
-      ctx.fillStyle = "#04220f";
-      ctx.fillText(line1, left + padX, top + lineH);
-      ctx.fillText(line2, left + padX, top + lineH * 2 + 1);
+      ctx.fillStyle = textColor;
+      ctx.fillText(line1, left + padX, top + fontSize + Math.round(fontSize * 0.08));
     }
 
     const telem = $("camera-telemetry");
     if (boxes.length) {
-      const nearest = boxes.reduce((a, b) => (a.distanceM < b.distanceM ? a : b));
-      telem.textContent = `Dist: ${nearest.distanceM} m ahead · Height: ${nearest.heightCm} cm · Width: ${nearest.widthCm} cm · Est. Depth: ~${nearest.depthCm} cm`;
+      const potholes = boxes.filter((b) => b.classId !== 1);
+      const pool = potholes.length ? potholes : boxes;
+      const nearest = pool.reduce((a, b) => (a.distanceM < b.distanceM ? a : b));
+      const kind = nearest.label || "Pothole";
+      telem.textContent = `${kind}: ${nearest.distanceM} m ahead · H ${nearest.heightCm} cm · W ${nearest.widthCm} cm · Depth ~${nearest.depthCm} cm`;
       telem.hidden = false;
     } else {
       telem.hidden = true;
@@ -1537,6 +1565,7 @@ function photoDataUrl(photo) {
 
   function clearCameraOverlay() {
     lastDetections = [];
+    window.RoadAssistVision?.resetTracking?.();
     const ctx = cameraOverlay.getContext("2d");
     ctx?.clearRect(0, 0, cameraOverlay.width, cameraOverlay.height);
     $("camera-telemetry").hidden = true;
@@ -1550,21 +1579,50 @@ function photoDataUrl(photo) {
     $("gmaps-shell").classList.add("camera-open");
   }
 
+  function scheduleNextScan(mySession, delayMs = 30) {
+    if (cameraTimer) {
+      clearTimeout(cameraTimer);
+      cameraTimer = null;
+    }
+    if (mySession !== cameraSessionId || !cameraStream) return;
+    cameraTimer = setTimeout(scanCameraFrame, delayMs);
+  }
+
   async function scanCameraFrame() {
-    if (cameraBusy || !cameraStream || cameraVideo.readyState < 2 || !cameraVideo.videoWidth) return;
     const mySession = cameraSessionId;
+    if (!cameraStream) return;
+    if (cameraBusy || cameraVideo.readyState < 2 || !cameraVideo.videoWidth) {
+      scheduleNextScan(mySession, 80);
+      return;
+    }
     cameraBusy = true;
+    let nextDelay = 30;
     try {
-      const boxes = await window.RoadAssistVision.detect(cameraVideo);
+      const boxes = await window.RoadAssistVision.detect(cameraVideo, undefined, { smooth: true });
       if (mySession !== cameraSessionId || !cameraStream) return;
       lastDetections = boxes;
       paintCameraBoxes(boxes);
       syncTwinNearest();
-      $("camera-status").textContent = boxes.length
-        ? `${boxes.length} pothole${boxes.length === 1 ? "" : "s"} detected`
-        : "Scanning · no pothole in frame";
+
+      const ms = boxes.inferenceMs || 0;
+      const msTag = ms ? ` · ${ms} ms` : "";
+      const potholes = boxes.filter((b) => b.classId !== 1);
+      if (potholes.length) {
+        $("camera-status").textContent = `${potholes.length} pothole${potholes.length === 1 ? "" : "s"}${msTag}`;
+        const strong = potholes.find((p) => p.confidence >= 0.4 && (p.hits || 1) >= 2 && p.distanceM <= 20);
+        if (strong && Date.now() - lastCameraVoiceAt > 8000) {
+          if (speak(`Pothole ahead on camera, about ${Math.round(strong.distanceM)} meters.`)) {
+            lastCameraVoiceAt = Date.now();
+          }
+        }
+      } else if (boxes.length) {
+        $("camera-status").textContent = `${boxes.length} manhole${boxes.length === 1 ? "" : "s"}${msTag}`;
+      } else {
+        $("camera-status").textContent = `Scanning${msTag}`;
+      }
       $("camera-note").classList.remove("error");
       $("camera-capture").hidden = false;
+      nextDelay = ms > 250 ? 60 : 25;
     } catch (error) {
       if (mySession !== cameraSessionId || !cameraStream) return;
       $("camera-status").textContent = "Detection paused";
@@ -1572,16 +1630,18 @@ function photoDataUrl(photo) {
       $("camera-note").textContent = "Camera detection error: " + error.message;
       $("camera-note").classList.add("error");
       $("camera-retry").hidden = false;
+      return;
     } finally {
       cameraBusy = false;
     }
+    scheduleNextScan(mySession, nextDelay);
   }
 
   async function runSampleScan() {
     cameraSessionId++;
     const mySession = cameraSessionId;
     if (cameraTimer) {
-      clearInterval(cameraTimer);
+      clearTimeout(cameraTimer);
       cameraTimer = null;
     }
     if (cameraStream) {
@@ -1599,7 +1659,7 @@ function photoDataUrl(photo) {
     $("camera-status").textContent = "Loading sample frame…";
 
     try {
-      if (!sampleImg.complete || !sampleImg.naturalWidth || !sampleImg.src) {
+      if (!sampleImg.complete || !sampleImg.naturalWidth || !sampleImg.getAttribute("src")) {
         await new Promise((resolve, reject) => {
           sampleImg.onload = resolve;
           sampleImg.onerror = () => reject(new Error("Could not load sample road image."));
@@ -1610,17 +1670,20 @@ function photoDataUrl(photo) {
       sampleImg.hidden = false;
       const boxes = await window.RoadAssistVision.detect(sampleImg, (msg) => {
         if (mySession === cameraSessionId) $("camera-status").textContent = msg;
-      });
+      }, { smooth: false });
       if (mySession !== cameraSessionId) return;
       lastDetections = boxes;
       paintCameraBoxes(boxes, sampleImg.naturalWidth, sampleImg.naturalHeight);
       syncTwinNearest();
-      $("camera-status").textContent = boxes.length
-        ? `${boxes.length} pothole${boxes.length === 1 ? "" : "s"} detected (sample)`
-        : "No pothole found in sample frame";
-      $("camera-note").textContent = boxes.length
-        ? "YOLO11n green box shows estimated Distance, Height, and Depth."
-        : "Detector ran cleanly on sample frame.";
+      const ms = boxes.inferenceMs ? ` · ${boxes.inferenceMs} ms` : "";
+      const potholes = boxes.filter((b) => b.classId !== 1);
+      const engine = boxes.mode === "opencv" ? "OpenCV" : "YOLO11n";
+      $("camera-status").textContent = potholes.length
+        ? `${potholes.length} pothole${potholes.length === 1 ? "" : "s"} (sample${ms})`
+        : `No pothole found (sample${ms})`;
+      $("camera-note").textContent = potholes.length
+        ? `${engine} detected pothole with Distance, Height, and Depth estimate.`
+        : `${engine} ran cleanly on sample frame.`;
       $("camera-capture").hidden = false;
     } catch (error) {
       if (mySession !== cameraSessionId) return;
@@ -1631,29 +1694,30 @@ function photoDataUrl(photo) {
     }
   }
 
-  async function startDetection() {
+  async function startDetection(prewarmPromise = null) {
     const mySession = cameraSessionId;
     const retry = $("camera-retry");
     if (cameraTimer) {
-      clearInterval(cameraTimer);
+      clearTimeout(cameraTimer);
       cameraTimer = null;
     }
     retry.hidden = true;
     $("camera-sample-img").hidden = true;
-    $("camera-status").textContent = "Loading detector…";
+    $("camera-status").textContent = "Loading fast detector…";
     $("camera-note").textContent =
-      "Loading OpenCV.js and YOLO11n on this phone. Camera frames remain on this device.";
+      "Starting on-device YOLO11n detector. Camera frames stay on this device.";
 
     try {
-      await window.RoadAssistVision.initialize((message) => {
+      const initResult = await (prewarmPromise || window.RoadAssistVision.initialize((message) => {
         if (mySession === cameraSessionId) $("camera-status").textContent = message;
-      });
+      }));
       if (mySession !== cameraSessionId || !cameraStream) return;
       $("camera-note").textContent =
-        "Pothole detector ready. Tap Capture & Report anytime to review and submit a sighting.";
+        initResult?.mode === "opencv"
+          ? "OpenCV fallback active. Tap Capture & Report to save a sighting."
+          : "YOLO11n ready. Tap Capture & Report anytime to save a sighting.";
       $("camera-note").classList.remove("error");
       $("camera-capture").hidden = false;
-      cameraTimer = setInterval(scanCameraFrame, 350);
       scanCameraFrame();
     } catch (error) {
       if (mySession !== cameraSessionId) return;
@@ -1686,9 +1750,14 @@ function photoDataUrl(photo) {
     button.disabled = true;
     openCameraDock();
     $("camera-retry").hidden = true;
-    $("camera-status").textContent = "Requesting rear camera…";
-    $("camera-note").textContent = "Allow camera access to start the on-device pothole detector.";
+    $("camera-status").textContent = "Starting camera & detector…";
+    $("camera-note").textContent = "Allow camera access to start real-time pothole detection.";
     $("camera-note").classList.remove("error");
+
+    // Pre-initialize YOLO11n in parallel with camera permission prompt!
+    const prewarmPromise = window.RoadAssistVision?.initialize?.((msg) => {
+      if (mySession === cameraSessionId && cameraStream) $("camera-status").textContent = msg;
+    }).catch(() => null);
 
     try {
       let timeoutId;
@@ -1701,7 +1770,7 @@ function photoDataUrl(photo) {
         new Promise((_, reject) => {
           timeoutId = setTimeout(() => {
             reject(new Error("Camera permission request timed out."));
-          }, 10000);
+          }, 12000);
         }),
       ]).finally(() => clearTimeout(timeoutId));
 
@@ -1713,7 +1782,7 @@ function photoDataUrl(photo) {
       cameraVideo.srcObject = cameraStream;
       await cameraVideo.play();
       button.setAttribute("aria-pressed", "true");
-      await startDetection();
+      await startDetection(prewarmPromise);
     } catch (error) {
       stopCamera(true);
       openCameraDock();
@@ -1728,7 +1797,7 @@ function photoDataUrl(photo) {
   function stopCamera(keepDock = false) {
     cameraSessionId++;
     if (cameraTimer) {
-      clearInterval(cameraTimer);
+      clearTimeout(cameraTimer);
       cameraTimer = null;
     }
     if (cameraStream) {
@@ -1828,13 +1897,13 @@ function photoDataUrl(photo) {
   }
 
   $("camera-capture").onclick = () => {
-    const top = lastDetections[0];
+    const top = lastDetections.find((b) => b.classId !== 1) || lastDetections[0];
     const sampleImg = $("camera-sample-img");
     const mediaSource =
-      cameraVideo.readyState >= 2
-        ? cameraVideo
-        : !sampleImg.hidden && sampleImg.naturalWidth
+      !sampleImg.hidden && sampleImg.naturalWidth
         ? sampleImg
+        : cameraVideo.readyState >= 2
+        ? cameraVideo
         : null;
     const snapshot = mediaSource ? compressCanvasToDataUrl(mediaSource, 720, 0.78) : null;
     openReportModal({

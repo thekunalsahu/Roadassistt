@@ -663,6 +663,46 @@ export function initDrivingTwin3D(canvas) {
   const ro = "ResizeObserver" in window ? new ResizeObserver(resize) : null;
   ro?.observe(canvas);
 
+  function applyTwinHazards() {
+    const activeList = Array.isArray(state.hazards)
+      ? state.hazards.filter((item) => Number.isFinite(item?.distanceM) && item.distanceM <= 150).slice(0, 3)
+      : [];
+    if (!activeList.length && Number.isFinite(state.nearestHazardMeters) && state.nearestHazardMeters <= 150) {
+      activeList.push({ distanceM: state.nearestHazardMeters, lateralOffset: 0.35 });
+    }
+
+    hazardPool.forEach((h, idx) => {
+      const item = activeList[idx];
+      if (!item) {
+        h.group.visible = false;
+        return;
+      }
+      const targetZ = Math.max(2.0, Math.min(14.5, 2.0 + (item.distanceM / 150) * 12.0));
+      const targetX = Number.isFinite(item.lateralOffset)
+        ? Math.max(-1.35, Math.min(1.35, item.lateralOffset * 1.35))
+        : idx === 0
+        ? 0.45
+        : idx === 1
+        ? -0.55
+        : 0.1;
+      if (!h.group.visible || reduced) {
+        h.group.position.set(targetX, 0.02, targetZ);
+      } else {
+        h.group.position.x += (targetX - h.group.position.x) * 0.25;
+        h.group.position.z += (targetZ - h.group.position.z) * 0.25;
+      }
+      h.group.visible = true;
+      if (!reduced) {
+        h.pulseRing.scale.setScalar(1 + 0.16 * Math.sin(t * 5 + idx));
+        const sProg = ((t * 1.4) + idx * 0.33) % 1;
+        h.sonarRing.scale.setScalar(0.85 + sProg * 0.75);
+        h.sonarRing.material.opacity = (1 - sProg) * 0.7;
+        h.bboxMat.opacity = 0.7 + 0.3 * Math.sin(t * 7);
+        h.beacon.rotation.y += 0.06;
+      }
+    });
+  }
+
   function animate() {
     if (!visible || !canvas.clientWidth || !canvas.clientHeight) {
       raf = null;
@@ -676,38 +716,8 @@ export function initDrivingTwin3D(canvas) {
         if (m.position.z < -5) m.position.z += 28;
       }
       for (const w of car.wheels) w.rotation.x += speed * 1.6;
-
-      const activeList = Array.isArray(state.hazards)
-        ? state.hazards.filter((item) => Number.isFinite(item?.distanceM) && item.distanceM <= 150).slice(0, 3)
-        : [];
-      if (!activeList.length && Number.isFinite(state.nearestHazardMeters) && state.nearestHazardMeters <= 150) {
-        activeList.push({ distanceM: state.nearestHazardMeters, lateralOffset: 0.35 });
-      }
-
-      hazardPool.forEach((h, idx) => {
-        const item = activeList[idx];
-        if (!item) {
-          h.group.visible = false;
-          return;
-        }
-        h.group.visible = true;
-        const mappedZ = Math.max(2.0, Math.min(14.5, 2.0 + (item.distanceM / 150) * 12.0));
-        const mappedX = Number.isFinite(item.lateralOffset)
-          ? Math.max(-1.35, Math.min(1.35, item.lateralOffset * 1.35))
-          : idx === 0
-          ? 0.45
-          : idx === 1
-          ? -0.55
-          : 0.1;
-        h.group.position.set(mappedX, 0.02, mappedZ);
-        h.pulseRing.scale.setScalar(1 + 0.16 * Math.sin(t * 5 + idx));
-        const sProg = ((t * 1.4) + idx * 0.33) % 1;
-        h.sonarRing.scale.setScalar(0.85 + sProg * 0.75);
-        h.sonarRing.material.opacity = (1 - sProg) * 0.7;
-        h.bboxMat.opacity = 0.7 + 0.3 * Math.sin(t * 7);
-        h.beacon.rotation.y += 0.06;
-      });
     }
+    applyTwinHazards();
     renderer.render(scene, camera);
     if (!reduced) raf = requestAnimationFrame(animate);
   }
@@ -721,6 +731,10 @@ export function initDrivingTwin3D(canvas) {
   return {
     setState(next) {
       state = { ...state, ...next };
+      if (reduced && visible && canvas.clientWidth && canvas.clientHeight) {
+        applyTwinHazards();
+        renderer.render(scene, camera);
+      }
     },
     destroy() {
       if (raf) cancelAnimationFrame(raf);
