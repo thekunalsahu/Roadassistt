@@ -52,6 +52,23 @@ function bearing(a, b) {
   return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
 }
 
+function destinationPoint(lat, lon, bearingDeg, distanceMeters) {
+  const R = 6371000;
+  const d = Math.max(0, Number(distanceMeters) || 0) / R;
+  const br = (Number(bearingDeg) * Math.PI) / 180;
+  const lat1 = (lat * Math.PI) / 180;
+  const lon1 = (lon * Math.PI) / 180;
+  const sinLat2 = Math.sin(lat1) * Math.cos(d) + Math.cos(lat1) * Math.sin(d) * Math.cos(br);
+  const lat2 = Math.asin(Math.max(-1, Math.min(1, sinLat2)));
+  const lon2 =
+    lon1 +
+    Math.atan2(
+      Math.sin(br) * Math.sin(d) * Math.cos(lat1),
+      Math.cos(d) - Math.sin(lat1) * Math.sin(lat2)
+    );
+  return { lat: (lat2 * 180) / Math.PI, lon: (lon2 * 180) / Math.PI };
+}
+
 function maneuver(s) {
   const m = s.maneuver || {};
   const t = m.type || "continue";
@@ -279,6 +296,7 @@ function photoDataUrl(photo, incidentId = "") {
   let showAllPotholes = true;
   let gps = null;
   let gpsAccuracy = null;
+  let gpsHeading = null;
   let customOrigin = null; // null => use GPS
   let destination = null;
   let selectedPlace = null;
@@ -328,6 +346,11 @@ function photoDataUrl(photo, incidentId = "") {
   let cameraSessionId = 0;
   let lastDetections = [];
   let lastCameraVoiceAt = 0;
+  let autoSaveEnabled = true;
+  let autoSaveInFlight = false;
+  let lastAutoSaveAt = 0;
+  let autoSavedCount = 0;
+  const autoSavedCoords = [];
   let pendingReportPhoto = null;
   let reportGpsAccuracy = null;
 
@@ -793,6 +816,10 @@ function photoDataUrl(photo, incidentId = "") {
     }
 
     const filtered = allIncidents.filter((h) => {
+      if (dbFilter === "route") {
+        if (!route) return false;
+        return hazards.some((rh) => String(rh.id) === String(h.id));
+      }
       if (dbFilter === "active") return !isRejectedOrResolved(h.status);
       if (dbFilter === "pending") return !isRejectedOrResolved(h.status) && !isVerifiedReport(h);
       if (dbFilter === "Verified") return isVerifiedReport(h);
@@ -801,13 +828,18 @@ function photoDataUrl(photo, incidentId = "") {
     });
 
     if (!filtered.length) {
-      grid.innerHTML = `<div class="empty" style="color:#cbd5e1;border-color:rgba(148,163,184,0.3)">No pothole reports match this filter. Click "+ Report Pothole" while stopped or as a passenger to add one.</div>`;
+      grid.innerHTML =
+        dbFilter === "route" && !route
+          ? `<div class="empty" style="color:#cbd5e1;border-color:rgba(148,163,184,0.3)">Enter a route in Directions (e.g. Pithampur to Mhow) to see saved potholes within 150 m of that route.</div>`
+          : `<div class="empty" style="color:#cbd5e1;border-color:rgba(148,163,184,0.3)">No pothole reports match this filter. Click "+ Report Pothole" while stopped or as a passenger to add one.</div>`;
       return;
     }
 
+    const onRouteIdSet = new Set((hazards || []).map((x) => String(x.id)));
     grid.innerHTML = filtered
       .map((h) => {
         const verified = isVerifiedReport(h);
+        const onRoute = route && onRouteIdSet.has(String(h.id));
         const distInfo = getHazardDistanceInfo(h);
         const photo = photoDataUrl(h.photo, h.id);
         const alt = h.photo ? "Saved pothole evidence photo" : "Illustrative pothole reference image";
@@ -824,6 +856,7 @@ function photoDataUrl(photo, incidentId = "") {
                 </div>
                 <span class="pill ${statusCls}">${verified ? "Verified" : esc(h.status || "Pending")}</span>
               </div>
+              ${onRoute ? `<div class="hazard-sub" style="color:#fda4af;font-weight:700;">On current route (within 150 m)</div>` : ""}
               <div class="hazard-sub" style="color:#cbd5e1"><strong>Source:</strong> ${esc(h.source || "user-report")}</div>
               <div class="hazard-sub" style="color:#94a3b8"><strong>Reported:</strong> ${esc(formatReportTime(h.created_at))}</div>
               <div class="hazard-sub" style="color:#94a3b8"><strong>Accuracy:</strong> ${esc(formatAccuracy(h.location_accuracy))} · ${esc(distInfo.gpsText)}</div>
@@ -1188,6 +1221,7 @@ function photoDataUrl(photo, incidentId = "") {
     renderRouteAlternatives();
     renderSteps();
     drawHazards();
+    renderDatabaseGrid();
     setStatus(
       `${candidateRoutes.length} route option(s) · Selected route has ${hazards.length} pothole(s) within 150 m.`
     );
@@ -1413,6 +1447,9 @@ function photoDataUrl(photo, incidentId = "") {
   function updatePosition(pos) {
     gps = { lat: pos.coords.latitude, lon: pos.coords.longitude };
     gpsAccuracy = Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null;
+    if (Number.isFinite(pos.coords.heading) && pos.coords.heading >= 0) {
+      gpsHeading = pos.coords.heading;
+    }
     setPositionMarker([gps.lat, gps.lon], gpsAccuracy ?? 25);
 
     if (active) {
@@ -1623,6 +1660,149 @@ function photoDataUrl(photo, incidentId = "") {
     $("gmaps-shell").classList.add("camera-open");
   }
 
+  function getCurrentRouteLabel() {
+    const startText =
+      customOrigin?.shortName ||
+      $("origin-input")?.value?.trim() ||
+      (gps ? "Current GPS" : "");
+    const endText = destination?.shortName || $("dest-input")?.value?.trim() || "";
+    if (startText && endText) return `${startText} → ${endText}`;
+    if (endText) return `To ${endText}`;
+    return "";
+  }
+
+  function resolveCameraPotholeCoords(det) {
+    if (!gps) return null;
+    const distAhead = Math.min(25, Math.max(0, Number(det?.distanceM) || 0));
+    let headingDeg = Number.isFinite(gpsHeading) ? gpsHeading : null;
+    let routeProj = null;
+
+    if (route?.coords?.length) {
+      routeProj = projectToRoute(gps, route.coords);
+      if (headingDeg === null && Number.isFinite(routeProj.bearing)) {
+        headingDeg = routeProj.bearing;
+      }
+    }
+
+    const coord =
+      headingDeg !== null && distAhead > 0
+        ? destinationPoint(gps.lat, gps.lon, headingDeg, distAhead)
+        : { lat: gps.lat, lon: gps.lon };
+
+    if (route?.coords?.length) {
+      const pProj = projectToRoute(coord, route.coords);
+      return {
+        ...coord,
+        onRoute: pProj.distance <= 150,
+        routeGap: pProj.distance,
+        routeAlong: pProj.along,
+      };
+    }
+    return { ...coord, onRoute: false, routeGap: Infinity, routeAlong: 0 };
+  }
+
+  function isDuplicateNearbyPothole(coord, minMeters = 20) {
+    for (const h of allIncidents) {
+      if (isRejectedOrResolved(h.status)) continue;
+      if (distance(coord, { lat: Number(h.latitude), lon: Number(h.longitude) }) < minMeters) {
+        return true;
+      }
+    }
+    for (const saved of autoSavedCoords) {
+      if (distance(coord, saved) < minMeters) return true;
+    }
+    return false;
+  }
+
+  async function maybeAutoSaveCameraPothole(potholes, mySession) {
+    if (!autoSaveEnabled || autoSaveInFlight || !cameraStream) return;
+    if (Date.now() - lastAutoSaveAt < 8000) return;
+
+    const top = potholes
+      .filter((b) => b.classId !== 1 && b.confidence >= 0.35 && (b.hits || 1) >= 2)
+      .sort((a, b) => b.confidence - a.confidence)[0];
+    if (!top) return;
+
+    if (!gps) {
+      $("camera-note").textContent = "Pothole seen — enable GPS to auto-save it to this route in DB.";
+      return;
+    }
+
+    const loc = resolveCameraPotholeCoords(top);
+    if (!loc || isDuplicateNearbyPothole(loc, 20)) return;
+
+    const snapshot =
+      cameraVideo.readyState >= 2 ? compressCanvasToDataUrl(cameraVideo, 640, 0.72) : null;
+    const routeLabel = getCurrentRouteLabel();
+    const notes = [
+      routeLabel ? `Auto-captured on route: ${routeLabel}` : "Auto-captured by Car Camera",
+      `YOLO ${Math.round(top.confidence * 100)}%`,
+      `Dist ${top.distanceM}m · H ${top.heightCm}cm · W ${top.widthCm}cm · Depth ~${top.depthCm}cm`,
+    ].join(" · ");
+
+    autoSaveInFlight = true;
+    lastAutoSaveAt = Date.now();
+    try {
+      const res = await fetchWithTimeout(
+        "/api/incidents",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            confirmed: true,
+            latitude: Number(loc.lat.toFixed(6)),
+            longitude: Number(loc.lon.toFixed(6)),
+            label: routeLabel ? `Pothole · ${routeLabel}` : "Pothole",
+            size_label: top.size || "Medium",
+            source: "camera-confirmed",
+            confidence: Number(Math.min(1, Math.max(0, top.confidence)).toFixed(3)),
+            location_accuracy:
+              Number.isFinite(gpsAccuracy) && gpsAccuracy > 0 ? Math.round(gpsAccuracy) : null,
+            notes,
+            photo: snapshot,
+          }),
+        },
+        15000
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.incident) throw new Error(data.error || "Auto-save failed");
+      if (mySession !== cameraSessionId) return;
+
+      const saved = data.incident;
+      autoSavedCoords.push({ lat: Number(saved.latitude), lon: Number(saved.longitude) });
+      autoSavedCount++;
+      allIncidents.unshift(saved);
+
+      if (route?.coords?.length) {
+        const proj = projectToRoute(
+          { lat: Number(saved.latitude), lon: Number(saved.longitude) },
+          route.coords
+        );
+        if (proj.distance <= 150) {
+          hazards.push({ ...saved, routeGap: proj.distance, routeAlong: proj.along });
+          $("route-meta").textContent = `${fmtDuration(route.duration)} (${fmt(route.distance)}) · Arrive ~${fmtArrival(route.duration)} · ${hazards.length} pothole(s) within 150 m`;
+        }
+      }
+
+      const activeCount = allIncidents.filter((h) => !isRejectedOrResolved(h.status)).length;
+      setDbBadge(`Neon DB · ${activeCount}`, "live");
+      $("globe-pin-count").textContent = `${activeCount} active Neon incident(s)`;
+      const countBadge = $("camera-autosave-count");
+      if (countBadge) countBadge.textContent = `${autoSavedCount} saved`;
+      drawHazards();
+      renderDatabaseGrid();
+      $("camera-note").textContent = `Auto-saved to DB at ${Number(saved.latitude).toFixed(5)}, ${Number(saved.longitude).toFixed(5)} (150 m alert active).`;
+      $("camera-note").classList.remove("error");
+      setStatus(`Auto-saved pothole to route DB (${autoSavedCount} this session).`);
+    } catch (err) {
+      if (mySession === cameraSessionId) {
+        $("camera-note").textContent = `Auto-save pending: ${err.message}`;
+      }
+    } finally {
+      autoSaveInFlight = false;
+    }
+  }
+
   function scheduleNextScan(mySession, delayMs = 30) {
     if (cameraTimer) {
       clearTimeout(cameraTimer);
@@ -1659,6 +1839,7 @@ function photoDataUrl(photo, incidentId = "") {
             lastCameraVoiceAt = Date.now();
           }
         }
+        maybeAutoSaveCameraPothole(potholes, mySession);
       } else if (boxes.length) {
         $("camera-status").textContent = `${boxes.length} manhole${boxes.length === 1 ? "" : "s"}${msTag}`;
       } else {
@@ -2256,6 +2437,12 @@ function photoDataUrl(photo, incidentId = "") {
   $("hud-voice-btn").onclick = toggleVoiceSetting;
 
   // Camera buttons
+  $("camera-autosave-toggle").onchange = (e) => {
+    autoSaveEnabled = Boolean(e.target.checked);
+    $("camera-note").textContent = autoSaveEnabled
+      ? "Auto-save ON: detected potholes match GPS and save to route DB."
+      : "Auto-save OFF: tap Capture & Report to save manually.";
+  };
   $("camera-toggle").onclick = startCamera;
   $("camera-close").onclick = () => stopCamera(false);
   $("camera-sample-btn").onclick = runSampleScan;

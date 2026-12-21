@@ -1556,6 +1556,46 @@ button, input, select, textarea {
   display: none;
 }
 
+.camera-autosave-row {
+  margin-top: 8px;
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #e2e8f0;
+  cursor: pointer;
+}
+
+.camera-autosave-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.camera-autosave-label input {
+  accent-color: #22c55e;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+}
+
+.camera-autosave-badge {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(34, 197, 94, 0.18);
+  border: 1px solid rgba(34, 197, 94, 0.45);
+  color: #86efac;
+  white-space: nowrap;
+}
+
 .camera-frame canvas {
   pointer-events: none;
 }

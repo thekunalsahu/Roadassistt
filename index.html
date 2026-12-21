@@ -7,7 +7,7 @@
   <title>RoadAssist · Live Maps, Driving Alerts &amp; Pothole Detection</title>
   <link rel="icon" type="image/png" href="/roadassist/assets/roadassist-logo.png" />
   <link rel="stylesheet" href="/roadassist/assets/vendor/leaflet/leaflet.css" />
-  <link rel="stylesheet" href="/roadassist/assets/app.css?v=4" />
+  <link rel="stylesheet" href="/roadassist/assets/app.css?v=7" />
 </head>
 <body>
   <a href="#navigator" class="sr-only">Skip to Live Maps</a>
@@ -247,6 +247,13 @@
               <canvas id="camera-overlay" aria-hidden="true"></canvas>
             </div>
             <div id="camera-telemetry" class="camera-telemetry" hidden></div>
+            <label class="camera-autosave-row">
+              <span class="camera-autosave-label">
+                <input id="camera-autosave-toggle" type="checkbox" checked />
+                <span>Auto-save to route DB</span>
+              </span>
+              <span id="camera-autosave-count" class="camera-autosave-badge">0 saved</span>
+            </label>
             <div id="camera-note" class="camera-note">
               On-device YOLO11n detection. Frames stay on this device unless you save a report.
             </div>
@@ -378,6 +385,7 @@
         <div class="db-controls">
           <div class="db-filters" role="group" aria-label="Filter incidents by status">
             <button class="filter-chip" type="button" data-filter="active" aria-pressed="true">Active hazards</button>
+            <button class="filter-chip" type="button" data-filter="route" aria-pressed="false">On current route (150 m)</button>
             <button class="filter-chip" type="button" data-filter="pending" aria-pressed="false">Pending / Unverified</button>
             <button class="filter-chip" type="button" data-filter="Verified" aria-pressed="false">Verified</button>
             <button class="filter-chip" type="button" data-filter="all" aria-pressed="false">Include resolved/rejected</button>
@@ -497,7 +505,7 @@
   </div>
 
   <script src="/roadassist/assets/vendor/leaflet/leaflet.js"></script>
-  <script src="/roadassist/assets/roadassist-camera.js?v=6"></script>
-  <script type="module" src="/roadassist/assets/app.js?v=6"></script>
+  <script src="/roadassist/assets/roadassist-camera.js?v=7"></script>
+  <script type="module" src="/roadassist/assets/app.js?v=7"></script>
 </body>
 </html>
