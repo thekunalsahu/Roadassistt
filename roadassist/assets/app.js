@@ -156,8 +156,52 @@ function compressCanvasToDataUrl(source, maxWidth = 720, quality = 0.78) {
   return dataUrl;
 }
 
-function photoDataUrl(photo) {
-  if (!photo) return "/roadassist/assets/pothole_reference.jpg";
+const SAMPLE_POTHOLE_IMAGES = [
+  "/roadassist/assets/samples/pothole-01.jpg",
+  "/roadassist/assets/samples/pothole-02.jpg",
+  "/roadassist/assets/samples/pothole-03.jpg",
+  "/roadassist/assets/samples/pothole-04.jpg",
+  "/roadassist/assets/samples/pothole-05.jpg",
+  "/roadassist/assets/samples/pothole-06.jpg",
+  "/roadassist/assets/samples/pothole-07.jpg",
+  "/roadassist/assets/samples/pothole-08.jpg",
+  "/roadassist/assets/samples/pothole-09.jpg",
+  "/roadassist/assets/samples/pothole-10.jpg",
+  "/roadassist/assets/samples/pothole-11.jpg",
+  "/roadassist/assets/samples/pothole-12.jpg",
+  "/roadassist/assets/samples/pothole-13.jpg",
+  "/roadassist/assets/samples/pothole-14.jpg",
+];
+
+const SAMPLE_IMAGE_BY_ID = {
+  DEMO0001: 0,
+  DEMO0002: 1,
+  DEMO0003: 2,
+  DEMO0004: 3,
+  DEMO0006: 4,
+  "PH-MH-01": 5,
+  "PH-MH-02": 6,
+  "PH-MH-03": 7,
+  "PH-MH-04": 8,
+  "PH-MH-06": 9,
+  "PH-MH-07": 10,
+  "PH-MH-08": 11,
+  "PH-MH-09": 12,
+  "PH-MH-10": 13,
+};
+
+function photoDataUrl(photo, incidentId = "") {
+  if (!photo) {
+    const key = String(incidentId || "");
+    if (key in SAMPLE_IMAGE_BY_ID) {
+      return SAMPLE_POTHOLE_IMAGES[SAMPLE_IMAGE_BY_ID[key]];
+    }
+    let hash = 0;
+    for (let i = 0; i < key.length; i++) {
+      hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+    }
+    return SAMPLE_POTHOLE_IMAGES[hash % SAMPLE_POTHOLE_IMAGES.length];
+  }
   if (photo.startsWith("data:")) return photo;
   const mime = photo.startsWith("iVBOR")
     ? "image/png"
@@ -338,7 +382,7 @@ function photoDataUrl(photo) {
       ? `<span class="hazard-pill-verified">Verified</span>`
       : `<span class="hazard-pill-pending">Pending / Unverified</span>`;
     const distInfo = getHazardDistanceInfo(h);
-    const photoSrc = photoDataUrl(h.photo);
+    const photoSrc = photoDataUrl(h.photo, h.id);
     const photoAlt = h.photo
       ? "Saved pothole evidence photo"
       : "Illustrative pothole reference, not captured at this report";
@@ -673,7 +717,7 @@ function photoDataUrl(photo) {
   function renderHazardCardHtml(h) {
     const verified = isVerifiedReport(h);
     const distInfo = getHazardDistanceInfo(h);
-    const photo = photoDataUrl(h.photo);
+    const photo = photoDataUrl(h.photo, h.id);
     const photoAlt = h.photo
       ? "Saved pothole evidence photo"
       : "Illustrative pothole reference photo, not captured at this report";
@@ -765,7 +809,7 @@ function photoDataUrl(photo) {
       .map((h) => {
         const verified = isVerifiedReport(h);
         const distInfo = getHazardDistanceInfo(h);
-        const photo = photoDataUrl(h.photo);
+        const photo = photoDataUrl(h.photo, h.id);
         const alt = h.photo ? "Saved pothole evidence photo" : "Illustrative pothole reference image";
         const statusCls = verified ? "live" : "warn";
 
