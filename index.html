@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-  <meta name="theme-color" content="#070913" />
+  <meta name="theme-color" content="#05070b" />
   <title>RoadAssist · Live Maps, Driving Alerts &amp; Pothole Detection</title>
   <link rel="icon" type="image/png" href="/roadassist/assets/roadassist-logo.png" />
   <link rel="stylesheet" href="/roadassist/assets/vendor/leaflet/leaflet.css" />
-  <link rel="stylesheet" href="/roadassist/assets/app.css?v=7" />
+  <link rel="stylesheet" href="/roadassist/assets/app.css?v=8" />
 </head>
 <body>
   <a href="#navigator" class="sr-only">Skip to Live Maps</a>
@@ -37,23 +37,80 @@
   </div>
 
   <main id="top">
-    <!-- Hero: Focused RoadAssist Purpose + Live 3D Mercedes-Benz GLS 580 & Pothole Scanner -->
+    <!-- Flagship Studio Hero: Editorial Typography + Live 3D Mercedes-Benz GLS 580 Proving Deck -->
     <section class="hero" aria-label="RoadAssist 3D overview">
-      <div class="container hero-grid">
-        <div class="hero-copy">
-          <h1>Live route guidance and pothole alerts</h1>
-          <p>
-            Plan driving routes, get 150 m voice pothole warnings, detect potholes on-device with your rear camera, and report verified road hazards.
-          </p>
-          <div class="hero-ctas">
-            <a class="btn btn-primary" href="#navigator">Open Live Maps</a>
-            <button id="hero-camera-btn" class="btn" type="button">Start Car Camera</button>
+      <div class="hero-grid-lines" aria-hidden="true"></div>
+      <div class="container hero-layout">
+        <div class="hero-head">
+          <div class="hero-copy hero-enter">
+            <span class="hero-kicker">
+              <span class="hero-live-dot" aria-hidden="true"></span>
+              <span>On-Device Vision · Route Intelligence</span>
+            </span>
+            <h1>See the road ahead.<br /><span>Before the impact.</span></h1>
+          </div>
+          <div class="hero-side hero-enter hero-enter-delay">
+            <p>
+              Real-time YOLO11n pothole detection, 150 m voice warnings, automatic route mapping, and self-clearing road records—built around your drive.
+            </p>
+            <div class="hero-ctas">
+              <a class="btn btn-studio-primary" href="#navigator">
+                <span>Open Live Maps</span>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+              </a>
+              <button id="hero-camera-btn" class="btn btn-studio-ghost" type="button">Start Car Camera</button>
+            </div>
           </div>
         </div>
 
-        <div class="hero-stage">
-          <span class="hero-stage-badge">LIVE 3D SCAN</span>
+        <div class="hero-stage hero-enter hero-enter-stage">
+          <div class="hero-stage-top">
+            <span class="hero-stage-badge">
+              <span class="hero-live-dot" aria-hidden="true"></span>
+              <span>GLS 580 · LIVE LIDAR</span>
+            </span>
+            <div class="hero-cam-switch" role="group" aria-label="Hero 3D camera angle">
+              <button class="hero-cam-btn" type="button" data-hero-view="showroom" aria-pressed="true">Showroom</button>
+              <button class="hero-cam-btn" type="button" data-hero-view="chase" aria-pressed="false">Chase</button>
+              <button class="hero-cam-btn" type="button" data-hero-view="low" aria-pressed="false">Low</button>
+            </div>
+          </div>
+
           <canvas id="hero-3d" class="hero-canvas" aria-label="Live 3D Mercedes-Benz GLS 580 SUV scanning road potholes"></canvas>
+
+          <div class="hero-telem-bar" aria-live="off">
+            <div class="hero-telem-cell">
+              <span class="hero-telem-k">SCAN STATUS</span>
+              <strong id="hero-telem-status" class="hero-telem-v is-clear">CLEAR</strong>
+            </div>
+            <div class="hero-telem-cell">
+              <span class="hero-telem-k">TARGET RANGE</span>
+              <strong id="hero-telem-dist" class="hero-telem-v">— m</strong>
+            </div>
+            <div class="hero-telem-cell">
+              <span class="hero-telem-k">CORRIDOR</span>
+              <strong id="hero-telem-lane" class="hero-telem-v">CENTER</strong>
+            </div>
+            <div class="hero-telem-cell hero-telem-hide-sm">
+              <span class="hero-telem-k">ENGINE</span>
+              <strong class="hero-telem-v">YOLO11n · 320px</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-specs hero-enter hero-enter-delay">
+          <div class="hero-spec">
+            <strong>150 m</strong>
+            <span>Advance voice &amp; 3D car warning</span>
+          </div>
+          <div class="hero-spec">
+            <strong>84 ms</strong>
+            <span>On-device browser inference</span>
+          </div>
+          <div class="hero-spec">
+            <strong>Auto-Sync</strong>
+            <span>Saves new &amp; clears repaired hazards</span>
+          </div>
         </div>
       </div>
     </section>
@@ -253,6 +310,13 @@
                 <span>Auto-save to route DB</span>
               </span>
               <span id="camera-autosave-count" class="camera-autosave-badge">0 saved</span>
+            </label>
+            <label class="camera-autosave-row">
+              <span class="camera-autosave-label">
+                <input id="camera-autoclean-toggle" type="checkbox" checked />
+                <span>Auto-remove fixed</span>
+              </span>
+              <span id="camera-autoclean-count" class="camera-autosave-badge is-clean">0 cleared</span>
             </label>
             <div id="camera-note" class="camera-note">
               On-device YOLO11n detection. Frames stay on this device unless you save a report.
@@ -505,7 +569,7 @@
   </div>
 
   <script src="/roadassist/assets/vendor/leaflet/leaflet.js"></script>
-  <script src="/roadassist/assets/roadassist-camera.js?v=7"></script>
-  <script type="module" src="/roadassist/assets/app.js?v=7"></script>
+  <script src="/roadassist/assets/roadassist-camera.js?v=8"></script>
+  <script type="module" src="/roadassist/assets/app.js?v=8"></script>
 </body>
 </html>

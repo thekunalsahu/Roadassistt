@@ -2,8 +2,8 @@ import {
   initHero3D,
   initCarPothole3D,
   initDrivingTwin3D,
-} from "/roadassist/assets/scenes3d.js?v=4";
-import { ICONS, maneuverIconSvg } from "/roadassist/assets/icons.js?v=4";
+} from "/roadassist/assets/scenes3d.js?v=8";
+import { ICONS, maneuverIconSvg } from "/roadassist/assets/icons.js?v=8";
 
 const $ = (id) => document.getElementById(id);
 
@@ -230,7 +230,29 @@ function photoDataUrl(photo, incidentId = "") {
 
 (() => {
   // Initialize 3D visual scenes (Mercedes-Benz GLS 580 + Pothole scanner)
-  initHero3D($("hero-3d"));
+  const hero3D = initHero3D($("hero-3d"), {
+    onTelemetry: ({ distanceM, status, lane }) => {
+      const sEl = $("hero-telem-status");
+      const dEl = $("hero-telem-dist");
+      const lEl = $("hero-telem-lane");
+      if (sEl) {
+        sEl.textContent = status === "CLEAR" ? "CLEAR" : status === "CRITICAL" ? "HAZARD LOCK" : "SCAN LOCK";
+        sEl.className = `hero-telem-v ${
+          status === "CRITICAL" ? "is-critical" : status === "LOCKED" ? "is-locked" : "is-clear"
+        }`;
+      }
+      if (dEl) dEl.textContent = distanceM !== null ? `${distanceM} m` : "— m";
+      if (lEl) lEl.textContent = lane || "CENTER";
+    },
+  });
+  document.querySelectorAll(".hero-cam-btn[data-hero-view]").forEach((btn) => {
+    btn.onclick = () => {
+      document.querySelectorAll(".hero-cam-btn[data-hero-view]").forEach((b) =>
+        b.setAttribute("aria-pressed", String(b === btn))
+      );
+      hero3D?.setView(btn.dataset.heroView);
+    };
+  });
   const carPothole3D = initCarPothole3D($("car-pothole-3d"));
   const drivingTwin = initDrivingTwin3D($("twin-3d"));
 
@@ -350,7 +372,12 @@ function photoDataUrl(photo, incidentId = "") {
   let autoSaveInFlight = false;
   let lastAutoSaveAt = 0;
   let autoSavedCount = 0;
+  let autoCleanEnabled = true;
+  let autoResolveInFlight = false;
+  let autoRemovedCount = 0;
   const autoSavedCoords = [];
+  const autoSavedAtById = new Map();
+  const clearPassFrames = new Map();
   let pendingReportPhoto = null;
   let reportGpsAccuracy = null;
 
@@ -1770,6 +1797,7 @@ function photoDataUrl(photo, incidentId = "") {
 
       const saved = data.incident;
       autoSavedCoords.push({ lat: Number(saved.latitude), lon: Number(saved.longitude) });
+      autoSavedAtById.set(String(saved.id), Date.now());
       autoSavedCount++;
       allIncidents.unshift(saved);
 
@@ -1800,6 +1828,93 @@ function photoDataUrl(photo, incidentId = "") {
       }
     } finally {
       autoSaveInFlight = false;
+    }
+  }
+
+  async function maybeAutoResolveClearedPotholes(potholes, mySession) {
+    if (!autoCleanEnabled || autoResolveInFlight || !cameraStream || !gps) return;
+    if (Number.isFinite(gpsAccuracy) && gpsAccuracy > 40) return;
+
+    // If any pothole is currently detected on road ahead, reset clear-pass counters for nearby incidents
+    if (potholes.length > 0) {
+      for (const h of allIncidents) {
+        if (clearPassFrames.has(String(h.id))) {
+          clearPassFrames.set(String(h.id), 0);
+        }
+      }
+      return;
+    }
+
+    const now = Date.now();
+    for (const h of allIncidents) {
+      if (!h || h.is_sample || isRejectedOrResolved(h.status)) continue;
+      const id = String(h.id);
+      const savedAt = autoSavedAtById.get(id) || 0;
+      if (now - savedAt < 45000) continue; // Don't immediately clear what was just captured
+
+      const gap = distance(gps, { lat: Number(h.latitude), lon: Number(h.longitude) });
+      if (gap > 25) {
+        if (clearPassFrames.has(id)) clearPassFrames.delete(id);
+        continue;
+      }
+
+      const nextCount = (clearPassFrames.get(id) || 0) + 1;
+      clearPassFrames.set(id, nextCount);
+      if (nextCount < 8) continue;
+
+      autoResolveInFlight = true;
+      try {
+        const res = await fetchWithTimeout(
+          "/api/incidents",
+          {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              id,
+              action: "auto_resolve",
+              source: "camera-clear",
+              clear_frames: nextCount,
+              latitude: gps.lat,
+              longitude: gps.lon,
+              gps_accuracy: Number.isFinite(gpsAccuracy) && gpsAccuracy > 0 ? Math.round(gpsAccuracy) : null,
+            }),
+          },
+          12000
+        );
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || "Auto-remove failed");
+        if (mySession !== cameraSessionId) return;
+
+        clearPassFrames.delete(id);
+        autoRemovedCount++;
+        if (dbFilter === "all" && data?.incident) {
+          allIncidents = allIncidents.map((x) => (String(x.id) === id ? data.incident : x));
+        } else {
+          allIncidents = allIncidents.filter((x) => String(x.id) !== id);
+        }
+        hazards = hazards.filter((x) => String(x.id) !== id);
+
+        if (route) {
+          $("route-meta").textContent = `${fmtDuration(route.duration)} (${fmt(route.distance)}) · Arrive ~${fmtArrival(route.duration)} · ${hazards.length} pothole(s) within 150 m`;
+        }
+        const activeCount = allIncidents.filter((x) => !isRejectedOrResolved(x.status)).length;
+        setDbBadge(`Neon DB · ${activeCount}`, "live");
+        $("globe-pin-count").textContent = `${activeCount} active Neon incident(s)`;
+        const cleanBadge = $("camera-autoclean-count");
+        if (cleanBadge) cleanBadge.textContent = `${autoRemovedCount} cleared`;
+        drawHazards();
+        renderDatabaseGrid();
+        $("camera-note").textContent = "Repaired pothole verified clear — removed from active route DB.";
+        $("camera-note").classList.remove("error");
+        setStatus("Previous pothole looks repaired — removed from active route DB.");
+        speak("Previous pothole looks repaired and has been cleared from the map.");
+        break;
+      } catch (err) {
+        console.warn("Auto-resolve deferred:", err?.message || err);
+        clearPassFrames.set(id, 4);
+      } finally {
+        autoResolveInFlight = false;
+      }
     }
   }
 
@@ -1840,10 +1955,13 @@ function photoDataUrl(photo, incidentId = "") {
           }
         }
         maybeAutoSaveCameraPothole(potholes, mySession);
+        maybeAutoResolveClearedPotholes(potholes, mySession);
       } else if (boxes.length) {
         $("camera-status").textContent = `${boxes.length} manhole${boxes.length === 1 ? "" : "s"}${msTag}`;
+        maybeAutoResolveClearedPotholes([], mySession);
       } else {
         $("camera-status").textContent = `Scanning${msTag}`;
+        maybeAutoResolveClearedPotholes([], mySession);
       }
       $("camera-note").classList.remove("error");
       $("camera-capture").hidden = false;
@@ -2442,6 +2560,13 @@ function photoDataUrl(photo, incidentId = "") {
     $("camera-note").textContent = autoSaveEnabled
       ? "Auto-save ON: detected potholes match GPS and save to route DB."
       : "Auto-save OFF: tap Capture & Report to save manually.";
+  };
+  $("camera-autoclean-toggle").onchange = (e) => {
+    autoCleanEnabled = Boolean(e.target.checked);
+    if (!autoCleanEnabled) clearPassFrames.clear();
+    $("camera-note").textContent = autoCleanEnabled
+      ? "Auto-remove ON: repaired potholes clear automatically on revisit."
+      : "Auto-remove OFF: existing potholes stay active until manually updated.";
   };
   $("camera-toggle").onclick = startCamera;
   $("camera-close").onclick = () => stopCamera(false);

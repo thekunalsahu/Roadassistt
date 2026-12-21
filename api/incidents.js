@@ -96,11 +96,22 @@ function formatIncident(row) {
   };
 }
 
+function haversineMeters(lat1, lon1, lat2, lon2) {
+  const R = 6371000;
+  const p = Math.PI / 180;
+  const dLat = (lat2 - lat1) * p;
+  const dLon = (lon2 - lon1) * p;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1 * p) * Math.cos(lat2 * p) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(Math.min(1, a)));
+}
+
 export default async function handler(request, response) {
   response.setHeader("X-Content-Type-Options", "nosniff");
 
-  if (!["GET", "POST"].includes(request.method)) {
-    response.setHeader("Allow", "GET, POST");
+  if (!["GET", "POST", "PATCH"].includes(request.method)) {
+    response.setHeader("Allow", "GET, POST, PATCH");
     return response.status(405).json({ error: "Method not allowed." });
   }
 
@@ -235,6 +246,99 @@ export default async function handler(request, response) {
     } catch (error) {
       console.error("RoadAssist incident insert failed", error?.message || error);
       return response.status(503).json({ error: "Could not save the pothole report right now." });
+    }
+  }
+
+  if (request.method === "PATCH") {
+    let body;
+    try {
+      body = await parseJsonBody(request);
+    } catch {
+      return response.status(400).json({ error: "Invalid JSON request body." });
+    }
+
+    if (body?.action !== "auto_resolve" || body?.source !== "camera-clear") {
+      return response.status(400).json({ error: "Unsupported update action." });
+    }
+
+    const id = typeof body.id === "string" ? body.id.trim() : "";
+    const clearFrames = Number(body.clear_frames);
+    const driverLat = Number(body.latitude);
+    const driverLon = Number(body.longitude);
+    const acc =
+      body.gps_accuracy === undefined || body.gps_accuracy === null || body.gps_accuracy === ""
+        ? null
+        : Number(body.gps_accuracy);
+
+    if (!id) {
+      return response.status(400).json({ error: "Incident ID is required." });
+    }
+    if (!Number.isFinite(clearFrames) || clearFrames < 6) {
+      return response.status(400).json({ error: "At least 6 consecutive clear camera frames are required." });
+    }
+    if (
+      !Number.isFinite(driverLat) ||
+      driverLat < -90 ||
+      driverLat > 90 ||
+      !Number.isFinite(driverLon) ||
+      driverLon < -180 ||
+      driverLon > 180
+    ) {
+      return response.status(400).json({ error: "Valid driver GPS coordinates are required." });
+    }
+    if (acc !== null && (!Number.isFinite(acc) || acc <= 0 || acc > 60)) {
+      return response.status(400).json({ error: "GPS accuracy must be <= 60 m to auto-resolve a pothole." });
+    }
+
+    try {
+      const existingRows = await sql`
+        SELECT id, latitude, longitude, status, notes, is_sample
+        FROM incidents
+        WHERE id = ${id}
+        LIMIT 1
+      `;
+      if (!existingRows.length) {
+        return response.status(404).json({ error: "Incident not found." });
+      }
+      const existing = existingRows[0];
+      if (existing.is_sample) {
+        return response.status(403).json({ error: "Sample incidents cannot be auto-removed." });
+      }
+      if (["resolved", "rejected"].includes(String(existing.status || "").toLowerCase())) {
+        return response.status(200).json({ incident: formatIncident(existing), already_resolved: true });
+      }
+
+      const gapMeters = haversineMeters(
+        driverLat,
+        driverLon,
+        Number(existing.latitude),
+        Number(existing.longitude)
+      );
+      if (gapMeters > 45) {
+        return response.status(400).json({
+          error: "Driver must be within 45 m of the pothole coordinate to auto-resolve it.",
+        });
+      }
+
+      const tag = ` [Auto-resolved: clear road verified (${Math.round(clearFrames)} frames, ${Math.round(gapMeters)} m) ${new Date().toISOString().slice(0, 10)}]`;
+      const nextNotes = `${String(existing.notes || "").slice(0, Math.max(0, MAX_NOTES_LEN - tag.length))}${tag}`.trim();
+
+      const updated = await sql`
+        UPDATE incidents
+        SET status = 'Resolved',
+            notes = ${nextNotes}
+        WHERE id = ${id}
+          AND is_sample = FALSE
+        RETURNING id, created_at, source, label, confidence, size_label, latitude, longitude,
+                  status, notes, is_sample,
+                  CASE WHEN evidence_data IS NULL THEN NULL ELSE encode(evidence_data, 'base64') END AS photo
+      `;
+
+      response.setHeader("Cache-Control", "no-store");
+      return response.status(200).json({ incident: formatIncident(updated[0]) });
+    } catch (error) {
+      console.error("RoadAssist incident auto-resolve failed", error?.message || error);
+      return response.status(503).json({ error: "Could not auto-resolve the pothole right now." });
     }
   }
 }
