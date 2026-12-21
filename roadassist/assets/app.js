@@ -2,8 +2,8 @@ import {
   initHero3D,
   initCarPothole3D,
   initDrivingTwin3D,
-} from "/roadassist/assets/scenes3d.js?v=8";
-import { ICONS, maneuverIconSvg } from "/roadassist/assets/icons.js?v=8";
+} from "/roadassist/assets/scenes3d.js?v=10";
+import { ICONS, maneuverIconSvg } from "/roadassist/assets/icons.js?v=10";
 
 const $ = (id) => document.getElementById(id);
 
@@ -236,9 +236,9 @@ function photoDataUrl(photo, incidentId = "") {
       const dEl = $("hero-telem-dist");
       const lEl = $("hero-telem-lane");
       if (sEl) {
-        sEl.textContent = status === "CLEAR" ? "CLEAR" : status === "CRITICAL" ? "HAZARD LOCK" : "SCAN LOCK";
+        sEl.textContent = status === "CLEAR" ? "CLEAR" : status === "AVOIDING" ? "AVOIDING" : "SCAN LOCK";
         sEl.className = `hero-telem-v ${
-          status === "CRITICAL" ? "is-critical" : status === "LOCKED" ? "is-locked" : "is-clear"
+          status === "AVOIDING" ? "is-critical" : status === "LOCKED" ? "is-locked" : "is-clear"
         }`;
       }
       if (dEl) dEl.textContent = distanceM !== null ? `${distanceM} m` : "— m";

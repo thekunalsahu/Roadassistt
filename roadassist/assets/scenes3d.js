@@ -124,71 +124,257 @@ function instantiateMercedes(onReady) {
   return { group: wrapper, wheels };
 }
 
+let cachedPotholeTex = null;
+
+function getRealisticPotholeTexture() {
+  if (cachedPotholeTex) return cachedPotholeTex;
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext("2d");
+  ctx.clearRect(0, 0, 512, 512);
+
+  let seed = 4207;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  // Build organic irregular jagged polygon points
+  const cx = 256;
+  const cy = 256;
+  const buildRing = (baseR, jitter, steps = 38, phase = 0) => {
+    const pts = [];
+    for (let i = 0; i < steps; i++) {
+      const a = (i / steps) * Math.PI * 2;
+      const lobe =
+        Math.sin(a * 3 + phase) * jitter * 0.45 +
+        Math.cos(a * 5 - phase * 0.7) * jitter * 0.3 +
+        (rand() - 0.5) * jitter * 0.7;
+      const rx = (baseR + lobe) * 1.12;
+      const ry = (baseR + lobe) * 0.88;
+      pts.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]);
+    }
+    return pts;
+  };
+  const trace = (pts) => {
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.closePath();
+  };
+
+  const outerPts = buildRing(182, 34, 42, 0.4);
+  const rimPts = buildRing(148, 28, 40, 0.4);
+  const corePts = buildRing(106, 22, 34, 0.9);
+
+  // Soft outer asphalt stress shadow
+  const ao = ctx.createRadialGradient(cx, cy, 80, cx, cy, 240);
+  ao.addColorStop(0, "rgba(0,0,0,0.82)");
+  ao.addColorStop(0.55, "rgba(4,7,13,0.48)");
+  ao.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = ao;
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Fractured radial stress cracks extending from crater rim
+  ctx.strokeStyle = "rgba(5,8,15,0.78)";
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2 + (rand() - 0.5) * 0.25;
+    let x = cx + Math.cos(a) * 145;
+    let y = cy + Math.sin(a) * 116;
+    ctx.lineWidth = 1.4 + rand() * 1.8;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    for (let s = 0; s < 4; s++) {
+      x += Math.cos(a + (rand() - 0.5) * 0.5) * (14 + rand() * 16);
+      y += Math.sin(a + (rand() - 0.5) * 0.5) * (12 + rand() * 14);
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+
+  // Crumbled lighter asphalt shoulder
+  trace(outerPts);
+  const outerGrad = ctx.createRadialGradient(cx, cy - 10, 80, cx, cy, 200);
+  outerGrad.addColorStop(0, "#333b48");
+  outerGrad.addColorStop(0.65, "#232a36");
+  outerGrad.addColorStop(1, "rgba(18,23,32,0)");
+  ctx.fillStyle = outerGrad;
+  ctx.fill();
+
+  // Exposed fractured edge / beveled crater wall
+  trace(rimPts);
+  const wallGrad = ctx.createLinearGradient(cx, cy - 145, cx, cy + 145);
+  wallGrad.addColorStop(0, "#0b0f17");
+  wallGrad.addColorStop(0.45, "#1a202c");
+  wallGrad.addColorStop(1, "#3b4252");
+  ctx.fillStyle = wallGrad;
+  ctx.fill();
+  ctx.strokeStyle = "rgba(148,163,184,0.28)";
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  // Deep damp sub-base crater floor
+  trace(corePts);
+  const coreGrad = ctx.createRadialGradient(cx - 12, cy - 8, 8, cx, cy, 122);
+  coreGrad.addColorStop(0, "#04060b");
+  coreGrad.addColorStop(0.6, "#0c1018");
+  coreGrad.addColorStop(1, "#1f242d");
+  ctx.fillStyle = coreGrad;
+  ctx.fill();
+
+  // Subtle wet puddle sheen inside depression
+  ctx.save();
+  trace(corePts);
+  ctx.clip();
+  const puddle = ctx.createRadialGradient(cx + 14, cy - 12, 4, cx + 6, cy - 4, 82);
+  puddle.addColorStop(0, "rgba(148,163,184,0.24)");
+  puddle.addColorStop(0.4, "rgba(30,41,59,0.28)");
+  puddle.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = puddle;
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Exposed gravel aggregate speckles
+  for (let i = 0; i < 650; i++) {
+    const gx = cx + (rand() - 0.5) * 260;
+    const gy = cy + (rand() - 0.5) * 210;
+    const r = 1 + rand() * 3.2;
+    const v = 28 + Math.floor(rand() * 72);
+    ctx.fillStyle = `rgba(${v},${v + 2},${v + 6},${(0.28 + rand() * 0.48).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(gx, gy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Scattered loose gravel chunks around rim
+  for (let i = 0; i < 180; i++) {
+    const a = rand() * Math.PI * 2;
+    const dist = 135 + rand() * 72;
+    const px = cx + Math.cos(a) * dist * 1.1;
+    const py = cy + Math.sin(a) * dist * 0.88;
+    const v = 45 + Math.floor(rand() * 68);
+    ctx.fillStyle = `rgba(${v},${v + 3},${v + 8},${(0.35 + rand() * 0.45).toFixed(2)})`;
+    ctx.fillRect(px, py, 2 + rand() * 3.5, 2 + rand() * 3);
+  }
+
+  cachedPotholeTex = new THREE.CanvasTexture(c);
+  cachedPotholeTex.anisotropy = 4;
+  return cachedPotholeTex;
+}
+
 function buildHighEndPothole(scale = 1) {
   const group = new THREE.Group();
 
-  const apron = new THREE.Mesh(
-    new THREE.RingGeometry(0.55 * scale, 0.92 * scale, 18),
-    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.95, side: THREE.DoubleSide })
-  );
-  apron.rotation.x = -Math.PI / 2;
-  apron.position.y = 0.022;
-
-  const cavity = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.54 * scale, 0.32 * scale, 0.16 * scale, 18),
-    new THREE.MeshStandardMaterial({
-      color: 0x070a12,
-      emissive: 0x991b1b,
-      emissiveIntensity: 0.42,
-      roughness: 0.35,
-      metalness: 0.3,
+  // Realistic procedural asphalt crater decal sitting flush on road plane
+  const craterDecal = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.85 * scale, 1.85 * scale),
+    new THREE.MeshBasicMaterial({
+      map: getRealisticPotholeTexture(),
+      transparent: true,
+      depthWrite: false,
     })
   );
-  cavity.position.y = -0.03;
+  craterDecal.rotation.x = -Math.PI / 2;
+  craterDecal.position.y = 0.022;
 
+  // Subtle recessed dark interior shadow basin
+  const basin = new THREE.Mesh(
+    new THREE.CircleGeometry(0.46 * scale, 20),
+    new THREE.MeshStandardMaterial({
+      color: 0x05070c,
+      roughness: 0.25,
+      metalness: 0.45,
+    })
+  );
+  basin.scale.set(1.12, 0.88, 1);
+  basin.rotation.x = -Math.PI / 2;
+  basin.position.y = 0.019;
+
+  // Scattered 3D asphalt rubble chips around the fractured lip
+  const chipGeo = new THREE.DodecahedronGeometry(0.036 * scale, 0);
+  const chipMat = new THREE.MeshStandardMaterial({ color: 0x3f4756, roughness: 0.92 });
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2 + 0.3;
+    const rad = (0.56 + (i % 3) * 0.08) * scale;
+    const chip = new THREE.Mesh(chipGeo, chipMat);
+    chip.scale.set(1.3, 0.42, 0.95);
+    chip.position.set(Math.cos(a) * rad * 1.08, 0.028, Math.sin(a) * rad * 0.86);
+    chip.rotation.y = a;
+    group.add(chip);
+  }
+
+  // Minimal Google/Waymo-style perimeter warning ring
   const pulseRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.75 * scale, 0.9 * scale, 32),
+    new THREE.RingGeometry(0.76 * scale, 0.81 * scale, 48),
     new THREE.MeshBasicMaterial({
-      color: 0xf97316,
+      color: 0xf59e0b,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.92,
+      opacity: 0.65,
+      depthWrite: false,
     })
   );
   pulseRing.rotation.x = -Math.PI / 2;
-  pulseRing.position.y = 0.035;
+  pulseRing.position.y = 0.032;
 
   const sonarRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.95 * scale, 1.04 * scale, 32),
+    new THREE.RingGeometry(0.84 * scale, 0.88 * scale, 48),
     new THREE.MeshBasicMaterial({
-      color: 0xfb7185,
+      color: 0x10b981,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.45,
+      depthWrite: false,
     })
   );
   sonarRing.rotation.x = -Math.PI / 2;
-  sonarRing.position.y = 0.032;
+  sonarRing.position.y = 0.03;
 
-  const boxH = 0.76 * scale;
-  const bboxGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.7 * scale, boxH, 1.7 * scale));
-  const bboxMat = new THREE.LineBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.95 });
+  // Whisper-thin AR corner-only ground brackets (no clunky tall wireframe cube)
+  const hw = 0.84 * scale;
+  const hd = 0.72 * scale;
+  const bl = 0.24 * scale;
+  const bh = 0.14 * scale;
+  const y0 = 0.035;
+  const bracketVerts = new Float32Array([
+    // Front-left L + tick
+    -hw, y0, hd, -hw + bl, y0, hd,
+    -hw, y0, hd, -hw, y0, hd - bl,
+    -hw, y0, hd, -hw, y0 + bh, hd,
+    // Front-right
+    hw, y0, hd, hw - bl, y0, hd,
+    hw, y0, hd, hw, y0, hd - bl,
+    hw, y0, hd, hw, y0 + bh, hd,
+    // Back-left
+    -hw, y0, -hd, -hw + bl, y0, -hd,
+    -hw, y0, -hd, -hw, y0, -hd + bl,
+    -hw, y0, -hd, -hw, y0 + bh, -hd,
+    // Back-right
+    hw, y0, -hd, hw - bl, y0, -hd,
+    hw, y0, -hd, hw, y0, -hd + bl,
+    hw, y0, -hd, hw, y0 + bh, -hd,
+  ]);
+  const bboxGeo = new THREE.BufferGeometry();
+  bboxGeo.setAttribute("position", new THREE.BufferAttribute(bracketVerts, 3));
+  const bboxMat = new THREE.LineBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.92 });
   const bbox = new THREE.LineSegments(bboxGeo, bboxMat);
-  bbox.position.y = boxH / 2 + 0.04;
 
-  const stem = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.015, 0.015, 0.82 * scale, 8),
-    new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.65 })
-  );
-  stem.position.y = boxH + 0.41 * scale;
-
+  // Clean subtle AR beacon dot (replaces chunky tall stick + diamond)
   const beacon = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.11 * scale, 0),
-    new THREE.MeshBasicMaterial({ color: 0x34d399 })
+    new THREE.RingGeometry(0.06 * scale, 0.11 * scale, 24),
+    new THREE.MeshBasicMaterial({
+      color: 0x34d399,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+    })
   );
-  beacon.position.y = boxH + 0.85 * scale;
+  beacon.rotation.x = -Math.PI / 2;
+  beacon.position.y = 0.04;
 
-  group.add(apron, cavity, pulseRing, sonarRing, bbox, stem, beacon);
+  group.add(craterDecal, basin, pulseRing, sonarRing, bbox, beacon);
   return { group, pulseRing, sonarRing, bbox, bboxMat, beacon };
 }
 
@@ -504,15 +690,76 @@ export function initHero3D(canvas, { onTelemetry } = {}) {
   );
   scene.add(streaks);
 
-  // Scanned 3D road pothole with precision lock-on wireframe
-  const pothole = buildHighEndPothole(0.95);
-  pothole.group.position.set(0.82, 0.01, 5.2);
+  // Scanned realistic 3D road pothole with crisp AR floor brackets
+  const pothole = buildHighEndPothole(0.88);
+  pothole.group.position.set(1.48, 0.01, 10.5);
   scene.add(pothole.group);
+
+  // Google/Waymo-style projected AR dodge trajectory ribbon curving cleanly around the pothole
+  const PATH_SEGMENTS = 28;
+  const pathVerts = new Float32Array((PATH_SEGMENTS + 1) * 2 * 3);
+  const pathIndices = [];
+  for (let i = 0; i < PATH_SEGMENTS; i++) {
+    const a = i * 2;
+    pathIndices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+  }
+  const pathGeo = new THREE.BufferGeometry();
+  pathGeo.setAttribute("position", new THREE.BufferAttribute(pathVerts, 3));
+  pathGeo.setIndex(pathIndices);
+  const pathMat = new THREE.MeshBasicMaterial({
+    color: 0x10b981,
+    transparent: true,
+    opacity: 0.22,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const dodgePath = new THREE.Mesh(pathGeo, pathMat);
+  scene.add(dodgePath);
+
+  function smoothstep(edge0, edge1, x) {
+    const k = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+    return k * k * (3 - 2 * k);
+  }
+
+  // Exact non-overlapping lateral clearance math:
+  // Pothole center = ±1.48 m (radius ~0.68 m -> inner edge ±0.80 m)
+  // GLS 580 half-width ≈ 1.05 m -> dodging to ∓1.34 m keeps inner tire at ∓0.29 m (>1.09 m clear gap!)
+  function computeCarDodgeX(carZ, pZ, side) {
+    const rel = pZ - carZ;
+    // Smooth cosine bell entering early (rel 13.5 -> 5.0), holding clear past pothole (5.0 -> -2.2), returning (-2.2 -> -6.8)
+    const enter = smoothstep(13.5, 4.4, rel);
+    const exit = 1 - smoothstep(-1.4, -5.8, rel);
+    const blend = enter * exit;
+    return -side * 1.36 * blend;
+  }
+
+  function updateDodgePath(carX, carZ, pZ, side, activeDodge) {
+    const attr = pathGeo.attributes.position;
+    const halfW = 0.72;
+    for (let i = 0; i <= PATH_SEGMENTS; i++) {
+      const f = i / PATH_SEGMENTS;
+      const z = carZ + 1.8 + f * 12.2;
+      const targetX = activeDodge ? computeCarDodgeX(z, pZ, side) : 0;
+      const x = carX + (targetX - carX) * Math.min(1, f * 1.45);
+      const v6 = i * 6;
+      const w = halfW * (1 - f * 0.18);
+      pathVerts[v6] = x - w;
+      pathVerts[v6 + 1] = 0.029;
+      pathVerts[v6 + 2] = z;
+      pathVerts[v6 + 3] = x + w;
+      pathVerts[v6 + 4] = 0.029;
+      pathVerts[v6 + 5] = z;
+    }
+    attr.needsUpdate = true;
+    pathMat.color.setHex(activeDodge ? 0x10b981 : 0x64748b);
+    pathMat.opacity = activeDodge ? 0.24 : 0.09;
+  }
 
   // Interactive camera presets
   const VIEWS = {
     showroom: { pos: new THREE.Vector3(4.55, 2.28, 7.25), look: new THREE.Vector3(0.05, 0.72, 1.35) },
-    chase: { pos: new THREE.Vector3(-0.22, 3.25, -9.2), look: new THREE.Vector3(0.0, 0.35, 5.0) },
+    chase: { pos: new THREE.Vector3(0.0, 3.75, -11.4), look: new THREE.Vector3(0.0, -0.45, 4.4) },
     low: { pos: new THREE.Vector3(3.15, 0.96, 5.25), look: new THREE.Vector3(-0.1, 0.58, 0.55) },
   };
   let activeView = "showroom";
@@ -588,42 +835,54 @@ export function initHero3D(canvas, { onTelemetry } = {}) {
       }
       posAttr.needsUpdate = true;
 
-      // Forward radar sweep & subtle lane-avoidance glide around detected pothole
+      // Forward radar sweep & exact S-curve dodge around pothole (> 1.0 m tire clearance!)
       const sweepProg = (t * 0.72) % 1;
       laserSweep.position.z = 1.6 + sweepProg * 9.8;
-      laserSweep.material.opacity = Math.sin(sweepProg * Math.PI) * 0.85;
+      laserSweep.material.opacity = Math.sin(sweepProg * Math.PI) * 0.8;
 
-      pothole.group.position.z -= 0.115;
-      if (pothole.group.position.z < -5.2) {
-        pothole.group.position.z = 15.6;
+      pothole.group.position.z -= 0.11;
+      if (pothole.group.position.z < -7.4) {
+        pothole.group.position.z = 16.4;
         potholeSide = potholeSide > 0 ? -1 : 1;
-        pothole.group.position.x = potholeSide > 0 ? 0.88 : -0.82;
+        pothole.group.position.x = potholeSide * 1.48;
       }
 
       const relZ = pothole.group.position.z - car.group.position.z;
-      const inRange = relZ > 1.0 && relZ < 11.8;
-      const avoidTargetX = inRange && relZ < 6.8 ? -potholeSide * 0.36 : -0.1;
-      car.group.position.x += (avoidTargetX - car.group.position.x) * 0.04;
-      car.group.rotation.y += ((avoidTargetX - car.group.position.x) * 0.16 - car.group.rotation.y) * 0.08;
+      const inRange = relZ > -1.0 && relZ < 13.5;
+      const avoidTargetX = computeCarDodgeX(car.group.position.z, pothole.group.position.z, potholeSide);
+      const aheadDodgeX = computeCarDodgeX(car.group.position.z + 1.6, pothole.group.position.z, potholeSide);
+      const prevX = car.group.position.x;
+      car.group.position.x += (avoidTargetX - car.group.position.x) * 0.16;
+      const dx = car.group.position.x - prevX;
+      // Nose smoothly leads into the safe lane along the trajectory derivative
+      const desiredYaw = Math.max(-0.26, Math.min(0.26, Math.atan2(aheadDodgeX - car.group.position.x, 2.2) * 0.92));
+      car.group.rotation.y += (desiredYaw - car.group.rotation.y) * 0.14;
+      // Subtle air-suspension body roll during lane change
+      const desiredRoll = Math.max(-0.028, Math.min(0.028, -dx * 0.95));
+      car.group.rotation.z += (desiredRoll - car.group.rotation.z) * 0.14;
+
+      updateDodgePath(car.group.position.x, car.group.position.z, pothole.group.position.z, potholeSide, inRange);
 
       pothole.bbox.visible = inRange;
       pothole.beacon.visible = inRange;
-      pothole.bboxMat.opacity = inRange ? 0.72 + 0.28 * Math.sin(t * 9) : 0;
-      pothole.bboxMat.color.setHex(relZ < 5.0 ? 0xf59e0b : 0x34d399);
-      pothole.pulseRing.scale.setScalar(1 + 0.14 * Math.sin(t * 6));
-      const sProg = (t * 1.35) % 1;
-      pothole.sonarRing.scale.setScalar(0.85 + sProg * 0.82);
-      pothole.sonarRing.material.opacity = (1 - sProg) * 0.72;
-      pothole.beacon.rotation.y += 0.06;
+      pothole.bboxMat.opacity = inRange ? 0.72 + 0.28 * Math.sin(t * 8) : 0;
+      pothole.bboxMat.color.setHex(relZ < 5.5 && relZ > -0.5 ? 0xf59e0b : 0x34d399);
+      pothole.pulseRing.scale.setScalar(1 + 0.09 * Math.sin(t * 5));
+      pothole.pulseRing.material.color.setHex(relZ < 5.5 && relZ > -0.5 ? 0xf59e0b : 0x34d399);
+      const sProg = (t * 1.15) % 1;
+      pothole.sonarRing.scale.setScalar(0.92 + sProg * 0.7);
+      pothole.sonarRing.material.opacity = (1 - sProg) * 0.55;
+      pothole.beacon.scale.setScalar(1 + 0.18 * Math.sin(t * 6));
 
       // Stream live distance telemetry back to hero HUD strip (~10 Hz)
       if (onTelemetry && performance.now() - lastTelemAt > 95) {
         lastTelemAt = performance.now();
-        const distM = inRange ? Math.max(4, Math.round((relZ / 11.8) * 148)) : null;
+        const showDist = relZ > 0.6 && relZ < 13.5;
+        const distM = showDist ? Math.max(4, Math.round((relZ / 13.5) * 148)) : null;
         onTelemetry({
           distanceM: distM,
-          status: !inRange ? "CLEAR" : relZ < 5.0 ? "CRITICAL" : "LOCKED",
-          lane: potholeSide > 0 ? "RIGHT" : "LEFT",
+          status: !showDist ? "CLEAR" : relZ < 5.5 ? "AVOIDING" : "LOCKED",
+          lane: !showDist ? "CENTER" : potholeSide > 0 ? "PASS RIGHT" : "PASS LEFT",
         });
       }
 
