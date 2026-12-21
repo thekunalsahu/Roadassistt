@@ -1,29 +1,39 @@
 # RoadAssist
 
-RoadAssist is a mobile-friendly web navigation app for route planning and pothole alerts. The Vercel web app is the sole application runtime.
+RoadAssist is a mobile-friendly and desktop-compatible 3D road safety and navigation web app built for route planning, live driving guidance, on-device pothole detection, and verified pothole incident reporting.
 
 ## Features
 
-- OpenStreetMap road map, place search, and driving routes.
-- Live location guidance with voice directions and saved pothole alerts within 150 metres of a route.
-- Rear-camera pothole detection using OpenCV.js and a YOLO ONNX model in the browser. Camera frames are processed on the device and are not uploaded for inference.
-- Green bounding boxes for detections and a retry control if model assets fail to load.
-- Neon-backed read-only incident API for pothole reports and evidence photos.
+- **3D Interactive Design (Three.js)**: Live 3D connected vehicle & pothole scan hero, 3D wireframe telemetry wave, draggable 3D hazard radar sphere synced with live database coordinates, and a real-time 3D driving twin.
+- **Map, Search & Routing**: Leaflet + OpenStreetMap tiles, Nominatim place search, OSRM driving routes, and turn-by-turn steps.
+- **Live Voice Guidance & Hazard Alerts**: Opt-in GPS tracking with English (`en-IN`) turn cues, configurable ahead alerts (`150 m` default far cue + optional `50 m` follow-up cue along the active route), distinct wording for verified vs. pending/unverified reports, and hands-free guidance once navigation starts.
+- **On-Device Rear Camera Detection**: OpenCV.js + ONNX Runtime Web + YOLO11n (`pothole2v_320.onnx`) run locally in the browser. Camera frames are never uploaded automatically.
+- **Neon Postgres Incident Database (`GET`, `POST /api/incidents`)**: Read active reports (excluding `'resolved'` and `'rejected'` by default; `?include_resolved=true` to include them) and submit user-confirmed pothole reports (`status = 'Needs review'`, with GPS accuracy and optional compressed JPEG/PNG/WebP evidence photo up to 500 KB). No unauthenticated verification/resolve mutations are exposed on the API.
+
+## Database Setup (Neon PostgreSQL)
+
+1. Create a Neon PostgreSQL database and copy your connection string.
+2. Apply the schema migration in `db/schema.sql` against your Neon database (e.g. via the Neon SQL Editor or `psql "$DATABASE_URL" -f db/schema.sql`).
+3. Add `DATABASE_URL` to your local `.env` (never commit `.env`) or Vercel Project Environment Variables.
 
 ## Deploy to Vercel
 
-1. Link this folder to the RoadAssist Vercel project.
-2. Add `DATABASE_URL` as a Vercel environment variable for the Neon database.
+1. Link this folder to your Vercel project.
+2. Add `DATABASE_URL` as a Vercel environment variable.
 3. Deploy with `npx vercel --prod`.
 
-The map uses OpenStreetMap tiles, Nominatim search, and OSRM routing. These public services have usage limits; use contracted endpoints for production traffic. Browser location and camera require HTTPS and user permission. The YOLO ONNX model, OpenCV runtime, and ONNX Runtime load on first camera use and require a network connection. Detection quality and speed vary by camera, lighting, and phone.
+> Note: OpenStreetMap tiles, Nominatim, and OSRM are public services with usage limits; use contracted endpoints for high production traffic. Browser geolocation and camera require HTTPS (or `localhost`) and explicit user permission. The YOLO ONNX model (~10 MB) and ORT WASM files load on first camera use and require an internet connection.
 
-## Project files
+## Project Files
 
 ```text
-index.html                         Web navigation app
-api/incidents.js                   Neon incident endpoint
-roadassist/assets/roadassist-camera.js  On-device OpenCV + YOLO camera pipeline
-roadassist/assets/vendor/           Leaflet, OpenCV.js, ONNX Runtime
-vercel.json                        Vercel function configuration
+index.html                              App shell & reference-matched 3D showcase
+db/schema.sql                           Neon PostgreSQL incidents table & indexes
+api/incidents.js                        Vercel serverless GET/POST incident API
+roadassist/assets/app.css               Responsive mobile & desktop styles
+roadassist/assets/app.js                Navigation, camera capture, DB explorer & modals
+roadassist/assets/scenes3d.js           Three.js 3D models, radar globe & animations
+roadassist/assets/roadassist-camera.js  On-device OpenCV.js + ONNX Runtime YOLO pipeline
+roadassist/assets/vendor/               Vendored Leaflet, OpenCV.js, ONNX Runtime, Three.js
+vercel.json                             Vercel function configuration
 ```

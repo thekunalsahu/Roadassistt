@@ -1,5 +1,9 @@
 .git
 .venv
+.vercel
 __pycache__
+node_modules
 data
+.env*
 Pothole_Detection_Minor_Project.pptx
+yolo11n.pt

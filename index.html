@@ -3,132 +3,501 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-  <meta name="theme-color" content="#10231f" />
-  <title>RoadAssist · Safer routes</title>
+  <meta name="theme-color" content="#070913" />
+  <title>RoadAssist · Live Maps, Driving Alerts &amp; Pothole Detection</title>
+  <link rel="icon" type="image/png" href="/roadassist/assets/roadassist-logo.png" />
   <link rel="stylesheet" href="/roadassist/assets/vendor/leaflet/leaflet.css" />
-  <style>
-    :root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#132622;background:#f3f6f5;font-synthesis:none}
-    *{box-sizing:border-box}body{margin:0;min-width:320px}.app{min-height:100vh;display:flex;flex-direction:column}.topbar{height:68px;background:#10231f;color:#fff;display:flex;align-items:center;gap:18px;padding:0 24px;box-shadow:0 3px 16px #0c1c1830;z-index:10}.brand{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:800;letter-spacing:-.02em;white-space:nowrap}.brand-mark{width:34px;height:34px;border-radius:11px;background:#0d9a7e;display:grid;place-items:center;color:white;font-size:20px}.top-status{font-size:11px;color:#b3c7c1;margin-left:auto}.voice-toggle{border:1px solid #45625a;border-radius:999px;background:#19352e;color:white;padding:8px 12px;font-size:12px;font-weight:700;cursor:pointer}.voice-toggle[aria-pressed=true]{color:#7bf0c2;border-color:#2d9c7e}
-    .toolbar{background:white;border-bottom:1px solid #e0e9e6;padding:14px 20px;display:grid;grid-template-columns:minmax(260px,1fr) auto;gap:12px;align-items:end;z-index:5}.destination-wrap label{display:block;color:#758680;font-size:10px;letter-spacing:.1em;font-weight:800;text-transform:uppercase;margin:0 0 6px 2px}.search-line{display:flex;gap:8px;position:relative}.search-line input{height:42px;flex:1;min-width:0;padding:0 12px;border:1px solid #cad8d3;border-radius:10px;color:#142622;font-size:14px;outline:none}.search-line input:focus{border-color:#138d74;box-shadow:0 0 0 3px #138d741b}.results{position:absolute;display:none;top:47px;left:0;right:0;z-index:20;background:#fff;border:1px solid #dbe5e1;border-radius:11px;box-shadow:0 10px 28px #162d2725;max-height:220px;overflow:auto}.result{padding:11px 12px;border-bottom:1px solid #eef2f0;font-size:12px;line-height:1.4;cursor:pointer}.result:hover{background:#f0f8f5}.result:last-child{border-bottom:0}.actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.button{height:42px;border:1px solid #d1ddd8;border-radius:10px;padding:0 14px;background:white;color:#274039;font-size:12px;font-weight:750;white-space:nowrap;cursor:pointer}.button:hover{border-color:#138d74;color:#08715e}.button:disabled{opacity:.48;cursor:not-allowed}.button.primary{background:#087d67;border-color:#087d67;color:white}.button.primary:hover{background:#076b59}.button.dark{background:#19342d;border-color:#19342d;color:white}
-    .statusbar{min-height:34px;padding:8px 20px;background:#eaf3f0;color:#46665c;font-size:11px}.workspace{position:relative;flex:1;min-height:620px;display:grid;grid-template-columns:minmax(0,1fr) 360px}.map-wrap{position:relative;min-height:620px;background:#e4ece8}.map{position:absolute;inset:0;z-index:1}.drive-banner{display:none;position:absolute;z-index:600;top:16px;left:16px;min-width:290px;max-width:min(520px,60%);align-items:center;gap:12px;padding:13px 16px;border:1px solid #e8eeeb;border-radius:14px;background:white;box-shadow:0 8px 26px #10231f2b}.driving .drive-banner{display:flex}.banner-icon{width:40px;height:40px;border-radius:11px;background:#e2f4ef;color:#087b67;display:grid;place-items:center;font-size:25px;font-weight:800}.banner-copy{min-width:0}.banner-copy small{display:block;color:#809089;font-size:9px;letter-spacing:.1em;font-weight:850}.banner-copy strong{display:block;color:#1c332d;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:320px}.banner-distance{margin-left:auto;color:#087b67;font-size:14px;font-weight:850;white-space:nowrap}.map-legend{position:absolute;z-index:500;bottom:14px;right:14px;background:#fffE;border:1px solid #e2e9e6;border-radius:10px;padding:8px 10px;display:flex;gap:12px;font-size:10px;color:#52645e;box-shadow:0 3px 12px #182c261c}.legend-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}.red{background:#d75049}.blue{background:#3286e7}.green{background:#0e9b75}
-    .panel{background:white;border-left:1px solid #e1e9e6;min-width:0;max-height:calc(100vh - 160px);overflow:auto}.panel-section{padding:16px 18px;border-bottom:1px solid #edf1ef}.panel-kicker{font-size:9px;color:#7d8c86;font-weight:850;letter-spacing:.12em;display:flex;justify-content:space-between;align-items:center}.pill{font-size:10px;border-radius:999px;padding:5px 8px;background:#edf2f0;color:#586c64;letter-spacing:0}.pill.live{background:#e3f5ee;color:#147957}.destination-title{font-size:17px;font-weight:800;line-height:1.3;margin:11px 0 4px;color:#142822}.route-meta{font-size:11px;color:#788780;line-height:1.55}.section-title{font-size:12px;font-weight:800;color:#243b34;display:flex;align-items:center;justify-content:space-between}.count{border-radius:999px;background:#e6f4ef;color:#11775d;padding:4px 8px;font-size:10px}.small{font-size:10px;color:#83918c;line-height:1.5;margin-top:5px}.hazard-list,.steps{margin-top:9px}.empty{border:1px dashed #dce5e1;border-radius:10px;color:#82918b;padding:13px;font-size:10px;line-height:1.5}.hazard{border:1px solid #e4ebe8;border-radius:11px;overflow:hidden;margin:8px 0;background:white;cursor:pointer}.hazard:hover{border-color:#c4d9d1}.hazard-head{display:flex;justify-content:space-between;gap:10px;padding:10px 10px 6px}.hazard-name{font-size:11px;font-weight:800;color:#263a34}.hazard-sub{margin-top:3px;color:#82908a;font-size:9px}.hazard-distance{font-size:11px;font-weight:850;color:#ba4c42;white-space:nowrap}.hazard-photo{display:block;width:100%;height:112px;object-fit:cover;background:#f0f4f2}.hazard-note{padding:7px 10px 10px;color:#64756e;font-size:9px;line-height:1.45}.step{display:grid;grid-template-columns:25px minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #f0f3f2;font-size:10px;color:#4a5f57;line-height:1.4}.step:last-child{border:0}.step-num{width:23px;height:23px;display:grid;place-items:center;background:#edf5f2;border-radius:8px;color:#0c8069;font-weight:800}.step-distance{color:#83908a;font-size:9px;white-space:nowrap}.footnote{padding:12px 18px;background:#fafcfb;color:#87938e;font-size:9px;line-height:1.5}.driving.workspace{display:block;height:calc(100vh - 135px);min-height:560px}.driving .map-wrap{height:100%;min-height:560px}.driving .panel{position:absolute;z-index:550;top:78px;right:14px;bottom:14px;width:min(355px,38%);max-height:calc(100% - 92px);border:1px solid #dce5e1;border-radius:14px;box-shadow:0 8px 28px #172e2725}.driving .map{border-radius:0}.driving .toolbar-search{display:none}.driving .toolbar{grid-template-columns:1fr;padding:7px 14px}.driving .actions{justify-content:flex-start}.driving .statusbar{display:none}.driving .actions #locate-button{display:none}
-    @media(max-width:1050px){.toolbar{grid-template-columns:minmax(0,1fr);align-items:stretch}.actions{justify-content:flex-start}.workspace{grid-template-columns:minmax(0,1fr);min-height:0}.map-wrap{height:54vh;min-height:380px}.panel{max-height:none;border-left:0;border-top:1px solid #e1e9e6}.driving.workspace{display:block;height:calc(100vh - 175px);min-height:500px}.driving .map-wrap{height:100%;min-height:500px}.driving .panel{width:min(350px,43%);max-height:calc(100% - 94px)}}
-    @media(max-width:620px){.topbar{height:58px;padding:0 13px}.top-status{display:none}.voice-toggle{margin-left:auto}.toolbar{padding:12px}.actions{display:grid;grid-template-columns:1fr 1fr}.actions .button{width:100%;padding:0 8px;font-size:10px}.search-line{gap:6px}.search-line .button{padding:0 9px}.workspace{min-height:0}.map-wrap{height:52vh;min-height:320px}.panel-section{padding:14px}.driving.workspace{height:calc(100vh - 140px);min-height:440px}.driving .map-wrap{height:100%;min-height:440px}.drive-banner{left:8px;top:8px;min-width:210px;max-width:calc(100% - 65px);padding:8px;gap:8px}.banner-icon{width:34px;height:34px}.banner-copy strong{font-size:11px;max-width:180px}.banner-distance{font-size:11px}.driving .panel{left:8px;right:8px;bottom:8px;top:auto;width:auto;max-height:40%}.driving .panel-section:nth-child(2){display:none}.map-legend{bottom:9px;left:8px;right:auto;padding:7px}}
-    .camera-launcher{position:absolute;z-index:620;top:14px;right:14px;min-height:46px;padding:0 14px;border:1px solid #087d67;border-radius:12px;background:#087d67;color:#fff;font-size:12px;font-weight:800;box-shadow:0 4px 14px #10231f30;cursor:pointer;touch-action:manipulation}.camera-launcher[aria-pressed="true"]{background:#17352e;border-color:#17352e;color:#8ef2c7}
-    .camera-dock{position:absolute;z-index:625;left:14px;bottom:14px;width:min(300px,42%);padding:8px;border:1px solid #d4e1dc;border-radius:14px;background:#fff;box-shadow:0 8px 26px #10231f35}.camera-dock[hidden]{display:none}.camera-dock-head{display:flex;align-items:center;gap:8px;padding:2px 2px 7px;font-size:11px;font-weight:800;color:#18342c}.camera-dock-head span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}.camera-close{width:34px;height:34px;border:0;border-radius:9px;background:#edf4f1;color:#24443a;font-size:20px;cursor:pointer}.camera-frame{position:relative;width:100%;aspect-ratio:16/9;border-radius:9px;overflow:hidden;background:#111}.camera-frame video,.camera-frame canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.camera-frame canvas{pointer-events:none}.camera-note{margin:7px 2px 1px;color:#62756d;font-size:9px;line-height:1.4}.camera-note strong{color:#14785d}.camera-note.error{color:#a93631}
-    @media(max-width:1050px){.driving .panel{width:min(350px,43%)}.driving .panel-section:nth-child(2){display:block}}
-    @media(max-width:620px){.toolbar{padding:10px;gap:9px}.search-line input{height:48px;font-size:16px}.search-line .button{min-height:48px;font-size:12px}.actions{gap:8px}.actions .button{height:48px;min-height:48px;font-size:12px}.map-wrap{height:56svh;min-height:340px}.map-legend{font-size:10px}.camera-launcher{top:10px;right:10px;min-height:46px;padding:0 12px}.camera-dock{left:10px;bottom:10px;width:min(48vw,210px);padding:7px}.camera-dock-head{font-size:10px}.camera-close{width:38px;height:38px;flex:0 0 38px}.camera-note{font-size:9px}.driving.workspace{height:calc(100dvh - 142px);min-height:400px}.driving .map-wrap{height:100%;min-height:400px}.driving .panel{left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));top:auto;width:auto;max-height:min(39dvh,320px);border-radius:14px;overflow:auto}.driving .panel-section:nth-child(2){display:block}.driving .panel-section:nth-child(3),.driving .footnote{display:none}.driving .hazard-photo{height:96px}.driving .camera-dock{bottom:calc(min(39dvh,320px) + 16px)}.driving .drive-banner{max-width:calc(100% - 140px)}.driving .map-legend{display:none}}
-    @supports(height:100dvh){.app{min-height:100dvh}}
-    .map-feedback{position:absolute;z-index:650;left:50%;top:50%;transform:translate(-50%,-50%);width:min(310px,calc(100% - 32px));padding:15px;border:1px solid #e1e9e6;border-radius:14px;background:#fff;box-shadow:0 8px 28px #172e2725;text-align:center;color:#243b34;font-size:12px;line-height:1.5}.map-feedback[hidden]{display:none}.map-feedback button{display:block;margin:10px auto 0;min-height:42px;padding:0 14px;border:0;border-radius:10px;background:#087d67;color:#fff;font-weight:800;cursor:pointer;touch-action:manipulation}.vehicle-toggle{position:absolute;z-index:620;top:68px;right:14px;min-height:42px;padding:0 12px;border:1px solid #087d67;border-radius:11px;background:#fff;color:#183c32;font-size:12px;font-weight:850;box-shadow:0 4px 14px #10231f26;cursor:pointer;touch-action:manipulation}.vehicle-marker{background:transparent;border:0}.vehicle-glyph{display:grid;width:42px;height:42px;place-items:center;border:3px solid #fff;border-radius:50%;background:#087d67;box-shadow:0 3px 12px #10231f66;transform-origin:center}.vehicle-glyph svg{width:25px;height:25px;overflow:visible}.vehicle-marker.bike .vehicle-glyph{background:#2877cf}
-  </style>
-  <style id="roadassist-blue-theme">
-    :root{color:#182236;background:#f4f7fb}
-    body,.app{background:#f4f7fb;color:#182236}
-    .topbar{background:#111a2d;box-shadow:0 4px 18px #15213a22}
-    .brand-mark{background:#3978ef}
-    .top-status{color:#bbc8dc}
-    .voice-toggle{border-color:#3b4b68;background:#1b2942;color:#fff}
-    .voice-toggle[aria-pressed=true]{color:#b8d2ff;border-color:#568af0}
-    .toolbar{border-color:#e1e7f0}
-    .destination-wrap label{color:#718096}
-    .search-line input{border-color:#d5ddea;color:#182236}
-    .search-line input:focus{border-color:#4d86ee;box-shadow:0 0 0 3px #3b82f626}
-    .results{border-color:#e0e7f1;box-shadow:0 10px 28px #182b4920}
-    .result:hover{background:#f1f6ff}
-    .button{border-color:#d6deea;color:#33425b}
-    .button:hover{border-color:#78a1ed;color:#285fc4}
-    .button.primary{background:#3978ef;border-color:#3978ef;color:#fff;box-shadow:0 3px 8px #3978ef24}
-    .button.primary:hover{background:#2866db}
-    .button.dark{background:#26344d;border-color:#26344d;color:#fff}
-    .statusbar{background:#edf3ff;color:#536985}
-    .map-wrap{background:#e9eef5}
-    .drive-banner{border-color:#e2e8f1;box-shadow:0 8px 26px #182b4925}
-    .banner-icon{background:#edf3ff;color:#3978ef}
-    .banner-distance{color:#326cda}
-    .map-legend{border-color:#e1e7ef;color:#4d5c74;box-shadow:0 3px 12px #182b4918}
-    .legend-dot.green{background:#8b5cf6}
-    .panel{border-color:#e2e8f0}
-    .panel-section{border-color:#edf0f5}
-    .panel-kicker{color:#79869b}
-    .pill{background:#eef2f7;color:#59677e}
-    .pill.live{background:#eaf1ff;color:#326cda}
-    .destination-title{color:#182236}
-    .route-meta{color:#718096}
-    .section-title{color:#27364f}
-    .count{background:#eaf1ff;color:#326cda}
-    .small,.hazard-sub,.step-distance{color:#8390a3}
-    .empty{border-color:#dce3ed;color:#7b899f}
-    .hazard{border-color:#e3e8f0}
-    .hazard:hover{border-color:#a9c2f1}
-    .hazard-name{color:#27364f}
-    .hazard-note{color:#66748a}
-    .step{border-color:#edf0f5;color:#485872}
-    .step-num{background:#edf3ff;color:#326cda}
-    .footnote{background:#f8faff;color:#8290a4}
-    .camera-launcher{background:#3978ef;border-color:#3978ef;box-shadow:0 4px 14px #182b4930}
-    .camera-launcher[aria-pressed="true"]{background:#25344e;border-color:#25344e;color:#c2d7ff}
-    .camera-dock{border-color:#dce4ef;box-shadow:0 8px 26px #182b4930}
-    .camera-dock-head{color:#263650}
-    .camera-close{background:#eef2f7;color:#34435b}
-    .camera-note{color:#66748a}
-    .camera-note strong{color:#326cda}
-    .map-feedback{border-color:#dce4ef;color:#2b3a53;box-shadow:0 8px 28px #182b4925}
-    .map-feedback button{background:#3978ef}
-    .vehicle-toggle{border-color:#cbd8ef;color:#29415f;box-shadow:0 4px 14px #182b491c}
-    .vehicle-toggle:hover{border-color:#7ea3e9;background:#f5f8ff}
-    .vehicle-glyph{background:#3978ef;box-shadow:0 3px 12px #182b4966}
-    .vehicle-marker.bike .vehicle-glyph{background:#7652da}
-    @media(max-width:620px){.toolbar{border-color:#e1e7f0}.driving .panel{border-color:#dfe6f0;box-shadow:0 8px 28px #182b4925}}
-    .camera-retry{display:block;min-height:42px;margin:8px 2px 1px;padding:0 12px;border:1px solid #3978ef;border-radius:9px;background:#f1f6ff;color:#285fc4;font-size:11px;font-weight:800;cursor:pointer;touch-action:manipulation}.camera-retry[hidden]{display:none}.vehicle-marker{display:grid!important;place-items:center}
-  </style>
+  <link rel="stylesheet" href="/roadassist/assets/app.css?v=3" />
 </head>
 <body>
-  <main class="app">
-    <header class="topbar"><div class="brand"><span class="brand-mark">⌖</span>RoadAssist</div><span id="top-status" class="top-status">Road alerts and driving directions</span><button id="voice-toggle" class="voice-toggle" aria-pressed="true">Voice on</button></header>
-    <div class="toolbar"><div class="destination-wrap toolbar-search"><label for="destination">Destination</label><div class="search-line"><input id="destination" placeholder="Search a place or address" autocomplete="off"/><button id="search" class="button primary">Find place</button><div id="results" class="results"></div></div></div><div class="actions"><button id="locate-button" class="button">Locate me</button><button id="route-button" class="button" disabled>Preview route</button><button id="start-button" class="button primary" disabled>Start driving</button><button id="stop-button" class="button dark" hidden>Stop</button></div></div>
-    <div id="status" class="statusbar">Search a destination to preview a route and find verified nearby pothole reports.</div>
-    <div id="workspace" class="workspace"><section class="map-wrap"><div id="map" class="map" aria-label="Interactive road map"></div><div id="map-feedback" class="map-feedback" role="status" hidden>Map tiles did not load. Check your internet connection, then retry.<button id="map-retry" type="button">Retry map</button></div><div class="drive-banner"><span id="banner-icon" class="banner-icon">↑</span><div class="banner-copy"><small>NEXT DIRECTION</small><strong id="banner-text">Continue on route</strong></div><span id="banner-distance" class="banner-distance"></span></div><button id="camera-toggle" class="camera-launcher" type="button" aria-label="Start Car Camera pothole detection" aria-pressed="false">Car Camera</button><section id="camera-dock" class="camera-dock" aria-label="Car Camera pothole scan" hidden><div class="camera-dock-head"><span id="camera-status">Camera off</span><button id="camera-close" class="camera-close" type="button" aria-label="Stop camera">×</button></div><div class="camera-frame"><video id="camera-video" autoplay muted playsinline></video><canvas id="camera-overlay" aria-hidden="true"></canvas></div><div id="camera-note" class="camera-note">Pothole detection runs on this phone. Camera frames stay on this phone.</div><button id="camera-retry" class="camera-retry" type="button" hidden>Retry detector</button></section><div class="map-legend"><span><i class="legend-dot red"></i>Pothole</span><span><i class="legend-dot blue"></i>You</span><span><i class="legend-dot green"></i>Destination</span></div></section><aside class="panel"><section class="panel-section"><div class="panel-kicker">DRIVING <span id="gps-pill" class="pill">Location off</span></div><div id="destination-title" class="destination-title">Choose a destination</div><div id="route-meta" class="route-meta">Route time and saved road alerts appear here.</div></section><section class="panel-section"><div class="section-title">Potholes within 150 m of route <span id="hazard-count" class="count">0</span></div><div class="small">Live distance to each saved report updates as you drive.</div><div id="hazards" class="hazard-list"><div class="empty">Plan a route to see nearby pothole locations.</div></div></section><section class="panel-section"><div class="section-title">Route steps</div><div id="steps" class="steps"><div class="empty">Turn instructions appear after you preview a route.</div></div></section><div class="footnote">Navigation runs in RoadAssist while this page stays open. Location is requested only when you choose Locate me or Start driving. Place search and routing use OpenStreetMap-compatible services.</div></aside></div>
+  <a href="#navigator" class="sr-only">Skip to Live Maps</a>
+
+  <!-- Top Navbar -->
+  <div class="topbar-wrap">
+    <header class="topbar">
+      <a class="brand" href="#top" aria-label="RoadAssist Home">
+        <img src="/roadassist/assets/roadassist-logo.png" alt="RoadAssist" class="brand-logo" />
+      </a>
+
+      <nav id="nav-links" class="nav-links" aria-label="Primary navigation">
+        <a href="#navigator">Live Maps</a>
+        <a href="#radar">3D Car &amp; Potholes</a>
+        <a href="#database">Pothole DB</a>
+        <button id="menu-voice-btn" class="nav-menu-voice" type="button" aria-pressed="true">Voice alerts: On</button>
+      </nav>
+
+      <div class="nav-actions">
+        <button id="voice-toggle" class="nav-voice" type="button" aria-pressed="true">Voice on</button>
+        <button id="nav-report-btn" class="nav-cta" type="button">Report pothole</button>
+        <button id="nav-menu-btn" class="nav-menu-btn" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Toggle menu">
+          <svg class="ui-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+        </button>
+      </div>
+    </header>
+  </div>
+
+  <main id="top">
+    <!-- Hero: Focused RoadAssist Purpose + Live 3D Mercedes-Benz GLS 580 & Pothole Scanner -->
+    <section class="hero" aria-label="RoadAssist 3D overview">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <h1>Live route guidance and pothole alerts</h1>
+          <p>
+            Plan driving routes, get 150 m voice pothole warnings, detect potholes on-device with your rear camera, and report verified road hazards.
+          </p>
+          <div class="hero-ctas">
+            <a class="btn btn-primary" href="#navigator">Open Live Maps</a>
+            <button id="hero-camera-btn" class="btn" type="button">Start Car Camera</button>
+          </div>
+        </div>
+
+        <div class="hero-stage">
+          <span class="hero-stage-badge">LIVE 3D SCAN</span>
+          <canvas id="hero-3d" class="hero-canvas" aria-label="Live 3D Mercedes-Benz GLS 580 SUV scanning road potholes"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Google-Maps-Style Live Navigation & Car Camera Workspace -->
+    <section id="navigator" class="navigator-section" aria-label="RoadAssist Live Maps Workspace">
+      <div class="container">
+        <div id="gmaps-shell" class="gmaps-shell">
+          <div id="map" class="map" aria-label="Interactive road map"></div>
+
+          <!-- Top-Left Floating Search Bar + Directions/Place Drawer -->
+          <div class="gm-left-stack">
+            <div class="gm-search-bar">
+              <button id="drawer-toggle-btn" class="gm-icon-btn" type="button" aria-label="Toggle directions and place panel" aria-expanded="false">
+                <svg class="ui-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+              </button>
+              <label for="destination" class="sr-only">Search RoadAssist Maps</label>
+              <input id="destination" class="gm-search-input" type="search" placeholder="Search road or place..." autocomplete="off" />
+              <button id="search-clear" class="gm-icon-btn" type="button" aria-label="Clear search" hidden>
+                <svg class="ui-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+              <button id="search" class="gm-icon-btn" type="button" aria-label="Search place">
+                <svg class="ui-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              </button>
+              <button id="directions-toggle-btn" class="gm-icon-btn directions-btn" type="button" aria-label="Open Directions planner" title="Directions">
+                <svg class="ui-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18v-5a3 3 0 0 1 3-3h7"/><polyline points="15 6 19 10 15 14"/></svg>
+              </button>
+            </div>
+
+            <div id="results" class="gm-autocomplete" role="listbox" aria-label="Place suggestions" hidden></div>
+
+            <!-- Collapsible Google Maps Drawer -->
+            <aside id="gm-drawer" class="gm-drawer" aria-label="Map details and directions" hidden>
+              <div class="gm-drawer-head">
+                <div class="gm-mode-tabs" role="group" aria-label="Drawer mode">
+                  <button id="tab-place-btn" class="gm-mode-tab" type="button" aria-pressed="true">Place</button>
+                  <button id="tab-directions-btn" class="gm-mode-tab" type="button" aria-pressed="false">Directions</button>
+                </div>
+                <button id="drawer-close-btn" class="gm-icon-btn" type="button" aria-label="Close panel" style="width:44px;height:44px;">
+                  <svg class="ui-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+              </div>
+
+              <!-- Place Details View -->
+              <div id="drawer-place-view" class="gm-drawer-body">
+                <div>
+                  <h2 id="destination-title" class="gm-place-title">Tap map or search</h2>
+                  <div id="place-coords" class="gm-place-meta">Pick a location to view coordinates or start directions.</div>
+                </div>
+                <div class="gm-place-actions">
+                  <button id="place-directions-btn" class="gm-btn-blue" type="button">
+                    <svg class="ui-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18v-5a3 3 0 0 1 3-3h7"/><polyline points="15 6 19 10 15 14"/></svg>
+                    Directions
+                  </button>
+                  <button id="place-start-btn" class="gm-btn-soft" type="button" disabled>
+                    <svg class="ui-svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                    Start drive
+                  </button>
+                  <button id="place-origin-btn" class="gm-btn-soft" type="button">Set as start</button>
+                  <button id="place-report-btn" class="gm-btn-soft" type="button">
+                    <svg class="ui-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                    Report pothole
+                  </button>
+                </div>
+              </div>
+
+              <!-- Directions & Route Alternatives View -->
+              <div id="drawer-directions-view" class="gm-drawer-body" hidden>
+                <div class="gm-waypoints">
+                  <div class="gm-wp-icons" aria-hidden="true">
+                    <span class="gm-wp-dot-start"></span>
+                    <span class="gm-wp-line"></span>
+                    <span class="gm-wp-pin-end" style="color:#ea4335;">
+                      <svg class="ui-svg" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7Zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5Z"/></svg>
+                    </span>
+                  </div>
+                  <div class="gm-wp-inputs">
+                    <div class="gm-wp-input-wrap">
+                      <label for="origin-input" class="sr-only">Starting point</label>
+                      <input id="origin-input" class="gm-wp-input" type="text" placeholder="Your location (GPS) or start address..." autocomplete="off" />
+                      <div id="origin-results" class="gm-autocomplete" style="position:absolute;left:0;right:0;top:44px;z-index:20;" hidden></div>
+                    </div>
+                    <div class="gm-wp-input-wrap">
+                      <label for="dest-input" class="sr-only">Destination</label>
+                      <input id="dest-input" class="gm-wp-input" type="text" placeholder="Destination or tap map..." autocomplete="off" />
+                      <div id="dest-results" class="gm-autocomplete" style="position:absolute;left:0;right:0;top:44px;z-index:20;" hidden></div>
+                    </div>
+                  </div>
+                  <button id="swap-waypoints-btn" class="gm-swap-btn" type="button" title="Swap origin and destination" aria-label="Swap starting point and destination">
+                    <svg class="ui-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 16V4m0 0-3 3m3-3 3 3"/><path d="M17 8v12m0 0 3-3m-3 3-3-3"/></svg>
+                  </button>
+                </div>
+
+                <div class="gm-wp-actions">
+                  <button id="use-gps-origin-btn" class="gm-btn-soft" type="button">
+                    <svg class="ui-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/><line x1="2" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22" y2="12"/></svg>
+                    GPS
+                  </button>
+                  <button id="route-button" class="gm-btn-blue" type="button">Get routes</button>
+                  <button id="start-button" class="gm-btn-blue" type="button" style="background:#0f9d58;" disabled>
+                    <svg class="ui-svg" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                    Start
+                  </button>
+                </div>
+
+                <div id="route-meta" class="gm-place-meta">Choose start and destination to view routes and nearby potholes.</div>
+
+                <!-- Route Alternatives -->
+                <div id="route-alternatives" class="gm-alt-list"></div>
+
+                <!-- Sub-tabs: Turn-by-turn Steps vs Potholes within 150m -->
+                <div class="gm-subtabs" role="tablist">
+                  <button id="subtab-steps" class="gm-subtab" type="button" role="tab" aria-selected="true">Steps</button>
+                  <button id="subtab-hazards" class="gm-subtab" type="button" role="tab" aria-selected="false">Potholes (<span id="hazard-count">0</span>)</button>
+                </div>
+
+                <div id="steps" class="gm-steps-list">
+                  <div class="empty">Turn instructions appear after calculating a route.</div>
+                </div>
+
+                <div id="hazards" class="hazard-list" hidden>
+                  <div class="empty">Calculate a route to check potholes within 150 m.</div>
+                </div>
+              </div>
+            </aside>
+          </div>
+
+          <!-- Top Floating Google Maps Filter Chips -->
+          <div class="gm-chips-row" role="toolbar" aria-label="Quick map actions">
+            <button id="chip-potholes" class="gm-chip" type="button" aria-pressed="true">
+              <svg class="ui-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+              Potholes (<span id="active-pothole-badge">0</span>)
+            </button>
+            <button id="camera-toggle" class="gm-chip camera-chip" type="button" aria-pressed="false">
+              <svg class="ui-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+              Car Camera
+            </button>
+            <button id="locate-button" class="gm-chip" type="button">
+              <svg class="ui-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/><line x1="2" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22" y2="12"/></svg>
+              My Location
+            </button>
+            <button id="report-open-button" class="gm-chip" type="button">
+              <svg class="ui-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              Report Pothole
+            </button>
+            <span id="db-badge" class="gm-chip db-chip">Syncing DB…</span>
+          </div>
+
+          <!-- Live Driving Top Green Banner -->
+          <div class="drive-banner" aria-live="polite">
+            <span id="banner-icon" class="banner-icon" aria-hidden="true">
+              <svg class="ui-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="6 11 12 5 18 11"/></svg>
+            </span>
+            <div class="banner-copy">
+              <small id="banner-next-hint">NEXT DIRECTION</small>
+              <strong id="banner-text">Continue on route</strong>
+            </div>
+            <span id="banner-distance" class="banner-distance"></span>
+          </div>
+
+          <!-- Live Driving Bottom Google Maps ETA Bar -->
+          <div class="drive-eta-bar" aria-live="polite">
+            <div class="eta-stats">
+              <div id="eta-primary" class="eta-primary">-- min</div>
+              <div id="eta-sub" class="eta-sub">-- km · Guidance active</div>
+            </div>
+            <div class="eta-actions">
+              <button id="hud-voice-btn" class="gm-btn-soft" type="button">Voice on</button>
+              <button id="hud-recenter-btn" class="gm-btn-soft" type="button" aria-label="Recenter map">
+                <svg class="ui-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/><line x1="2" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22" y2="12"/></svg>
+              </button>
+              <button id="stop-button" class="eta-exit-btn" type="button">Exit</button>
+            </div>
+          </div>
+
+          <!-- Bottom-Left Live 3D Driving Twin PIP -->
+          <div id="twin-pip" class="twin-pip">
+            <canvas id="twin-3d" aria-label="Live 3D driving twin"></canvas>
+            <span class="twin-badge">LIVE 3D CAR</span>
+          </div>
+
+          <!-- Car Camera Dock -->
+          <section id="camera-dock" class="camera-dock" aria-label="Car Camera pothole scan" hidden>
+            <div class="camera-dock-head">
+              <span id="camera-status">Camera off</span>
+              <button id="camera-close" class="camera-close" type="button" aria-label="Stop camera">×</button>
+            </div>
+            <div class="camera-frame">
+              <video id="camera-video" autoplay muted playsinline></video>
+              <img id="camera-sample-img" alt="Road camera pothole preview" hidden />
+              <canvas id="camera-overlay" aria-hidden="true"></canvas>
+            </div>
+            <div id="camera-telemetry" class="camera-telemetry" hidden></div>
+            <div id="camera-note" class="camera-note">
+              On-device YOLO11n detection. Frames stay on this device unless you save a report.
+            </div>
+            <div class="camera-dock-actions">
+              <button id="camera-sample-btn" class="camera-retry" type="button">Test Sample</button>
+              <button id="camera-capture" class="camera-capture-btn" type="button" hidden>Capture &amp; Report</button>
+              <button id="camera-retry" class="camera-retry" type="button" hidden>Retry detector</button>
+            </div>
+          </section>
+
+          <!-- Bottom-Right Google Maps Control Cluster -->
+          <div class="gm-right-controls">
+            <div class="gm-layers-wrap">
+              <button id="layers-btn" class="gm-fab" type="button" aria-label="Map layers and 3D twin" aria-expanded="false" title="Layers">
+                <svg class="ui-svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+              </button>
+              <div id="layers-popover" class="gm-layers-popover" hidden>
+                <div style="font-size:12px;font-weight:800;">Map Style</div>
+                <div class="gm-layer-grid">
+                  <button class="gm-layer-opt" type="button" data-map-style="street" aria-pressed="true">Street</button>
+                  <button class="gm-layer-opt" type="button" data-map-style="dark" aria-pressed="false">Night</button>
+                  <button class="gm-layer-opt" type="button" data-map-style="satellite" aria-pressed="false">Satellite</button>
+                </div>
+                <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;cursor:pointer;padding-top:4px;">
+                  <input id="toggle-twin-pip" type="checkbox" checked />
+                  <span>Show Live 3D Car</span>
+                </label>
+                <div style="border-top:1px solid #e2e8f0;padding-top:8px;display:grid;gap:6px;">
+                  <div style="font-size:12px;font-weight:800;">Voice Alert Thresholds</div>
+                  <label style="display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:600;gap:6px;">
+                    <span>Advance alert</span>
+                    <select id="alert-far-select" style="padding:3px 6px;border-radius:6px;border:1px solid #cbd5e1;font-size:11px;">
+                      <option value="100">100 m</option>
+                      <option value="150" selected>150 m</option>
+                      <option value="200">200 m</option>
+                      <option value="300">300 m</option>
+                    </select>
+                  </label>
+                  <label style="display:flex;align-items:center;gap:8px;font-size:11px;font-weight:600;cursor:pointer;">
+                    <input id="alert-near-toggle" type="checkbox" checked />
+                    <span>Close alert at 50 m</span>
+                  </label>
+                </div>
+                <div style="border-top:1px solid #e2e8f0;padding-top:8px;display:grid;gap:4px;font-size:11px;color:#475569;">
+                  <div style="font-weight:800;color:#0f172a;">Map Markers</div>
+                  <div><span class="legend-swatch verified"></span> Verified pothole</div>
+                  <div><span class="legend-swatch pending"></span> Pending / Unverified</div>
+                  <div><span class="legend-swatch onroute"></span> Within 150 m of route</div>
+                </div>
+              </div>
+            </div>
+
+            <button id="fullscreen-btn" class="gm-fab" type="button" aria-label="Toggle fullscreen map" title="Fullscreen map">
+              <svg class="ui-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+            </button>
+            <button id="recenter-fab" class="gm-fab" type="button" aria-label="Center on my location" title="Your location">
+              <svg class="ui-svg" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/><line x1="2" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22" y2="12"/></svg>
+            </button>
+
+            <div class="gm-zoom-group" role="group" aria-label="Map zoom controls">
+              <button id="zoom-in-btn" type="button" aria-label="Zoom in">
+                <svg class="ui-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              </button>
+              <button id="zoom-out-btn" type="button" aria-label="Zoom out">
+                <svg class="ui-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Offline Tile Feedback -->
+          <div id="map-feedback" class="map-feedback" role="status" hidden>
+            Map tiles did not load. Check your internet connection, then retry.
+            <button id="map-retry" type="button">Retry map</button>
+          </div>
+
+          <!-- Floating Status Pill -->
+          <div id="status" class="gm-status-toast" role="status" aria-live="polite">
+            Search a place or tap anywhere on the map to plan a route.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive 3D Car & Pothole Structure -->
+    <section id="radar" class="band-dark" aria-label="Interactive 3D Car and Pothole structure">
+      <div class="container">
+        <div class="radar-split">
+          <div class="globe-wrap" title="Drag to rotate 3D Car and Pothole model">
+            <div class="model-mode-bar" role="group" aria-label="3D model camera view">
+              <button class="model-mode-btn" type="button" data-model-mode="scan" aria-pressed="true">Drive Scan</button>
+              <button class="model-mode-btn" type="button" data-model-mode="pothole" aria-pressed="false">Inspect Pothole</button>
+              <button class="model-mode-btn" type="button" data-model-mode="vehicle" aria-pressed="false">Car View</button>
+            </div>
+            <canvas id="car-pothole-3d" aria-label="Interactive 3D Mercedes-Benz GLS 580 SUV and asphalt pothole road model"></canvas>
+            <div class="globe-caption">Drag 360° to rotate · <span id="globe-pin-count">Live Neon incidents</span></div>
+          </div>
+
+          <div>
+            <h2 style="margin:0 0 12px; font-size:clamp(24px,3.2vw,36px); line-height:1.15;">
+              3D Car &amp; Pothole Detection View
+            </h2>
+            <p style="color:var(--text-muted-dark); font-size:14px; line-height:1.6;">
+              Switch angles to inspect road potholes ahead of the vehicle, YOLO bounding boxes, and distance alerts along your route.
+            </p>
+            <div class="check-list">
+              <div class="check-item">
+                <div><strong>150 m &amp; 50 m Voice Alerts</strong><span>Warns you ahead of saved potholes along your active driving route.</span></div>
+              </div>
+              <div class="check-item">
+                <div><strong>On-Device Camera Detection</strong><span>OpenCV.js and YOLO11n run locally in the browser without uploading raw video.</span></div>
+              </div>
+              <div class="check-item">
+                <div><strong>Verified Pothole Reports</strong><span>Save confirmed coordinates and optional photos directly to the RoadAssist database.</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Pothole Database Explorer -->
+    <section id="database" class="band-dark" aria-label="Pothole database explorer">
+      <div class="container">
+        <div class="section-header" style="margin-bottom:28px;">
+          <h2 style="margin-top:0;">Saved Pothole Reports</h2>
+          <p>Filter reports, show locations on the map, update status, or log a new pothole.</p>
+        </div>
+
+        <div class="db-controls">
+          <div class="db-filters" role="group" aria-label="Filter incidents by status">
+            <button class="filter-chip" type="button" data-filter="active" aria-pressed="true">Active hazards</button>
+            <button class="filter-chip" type="button" data-filter="pending" aria-pressed="false">Pending / Unverified</button>
+            <button class="filter-chip" type="button" data-filter="Verified" aria-pressed="false">Verified</button>
+            <button class="filter-chip" type="button" data-filter="all" aria-pressed="false">Include resolved/rejected</button>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="db-refresh-btn" class="btn" type="button">Refresh DB</button>
+            <button id="db-report-btn" class="btn btn-primary" type="button">+ Report Pothole</button>
+          </div>
+        </div>
+
+        <div id="db-state-banner" class="db-state-banner" role="status" aria-live="polite" hidden></div>
+
+        <div id="db-grid" class="db-grid" aria-live="polite">
+          <div class="empty">Loading pothole records…</div>
+        </div>
+      </div>
+    </section>
   </main>
+
+  <footer class="footer">
+    <div class="container" style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+      <span style="display:inline-flex;padding:6px 14px;border-radius:12px;background:rgba(255,255,255,0.96);">
+        <img src="/roadassist/assets/roadassist-logo.png" alt="RoadAssist" style="height:28px;width:auto;display:block;" />
+      </span>
+      <div>RoadAssist · Route Planning, Voice Alerts &amp; Pothole Detection</div>
+    </div>
+  </footer>
+
+  <!-- User-Confirmed Pothole Report Modal -->
+  <div id="report-modal" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="report-modal-title">
+      <div class="modal-head">
+        <h2 id="report-modal-title">Confirm &amp; Submit Pothole Report</h2>
+        <button id="report-close" class="camera-close" type="button" aria-label="Close report dialog">×</button>
+      </div>
+
+      <form id="report-form" class="form-grid" novalidate>
+        <div class="safety-notice">
+          <strong>Safety &amp; Verification Notice:</strong> Submit reports only as a passenger or while safely stopped. GPS records where you submitted this report; GPS alone does not verify a pothole exists. Saved reports start as <strong>Pending / Unverified</strong>.
+        </div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="report-use-gps" class="btn" type="button" style="flex:1">Get my GPS</button>
+          <button id="report-use-map" class="btn" type="button" style="flex:1">Use map center</button>
+        </div>
+
+        <div class="form-row-2">
+          <div class="field">
+            <label for="report-lat">Latitude</label>
+            <input id="report-lat" name="latitude" type="number" step="0.000001" required placeholder="e.g. 28.6139" />
+          </div>
+          <div class="field">
+            <label for="report-lon">Longitude</label>
+            <input id="report-lon" name="longitude" type="number" step="0.000001" required placeholder="e.g. 77.2090" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="report-accuracy">GPS Location Accuracy</label>
+          <input id="report-accuracy" name="location_accuracy_display" type="text" value="Not captured via GPS yet" readonly />
+        </div>
+
+        <div class="form-row-2">
+          <div class="field">
+            <label for="report-label">Hazard Label</label>
+            <input id="report-label" name="label" type="text" maxlength="80" value="Pothole" required />
+          </div>
+          <div class="field">
+            <label for="report-size">Estimated Size</label>
+            <select id="report-size" name="size_label">
+              <option value="Small">Small</option>
+              <option value="Medium" selected>Medium</option>
+              <option value="Large">Large</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="field">
+            <label for="report-source">Source</label>
+            <input id="report-source" name="source" type="text" value="user-report" readonly />
+          </div>
+          <div class="field">
+            <label for="report-confidence">Confidence (0–1)</label>
+            <input id="report-confidence" name="confidence" type="number" step="0.01" min="0" max="1" value="1.00" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="report-notes">Notes (optional, max 500 chars)</label>
+          <textarea id="report-notes" name="notes" maxlength="500" placeholder="Optional road landmark or lane"></textarea>
+        </div>
+
+        <div class="field">
+          <label for="report-photo-file">Optional Photo (compressed to ≤ 500 KB)</label>
+          <input id="report-photo-file" type="file" accept="image/jpeg,image/png,image/webp" />
+        </div>
+
+        <div id="report-photo-preview" class="photo-preview-box" hidden>
+          <img id="report-photo-img" alt="Compressed pothole evidence preview" />
+          <button id="report-photo-clear" class="btn" type="button" style="min-height:36px;">Remove photo</button>
+        </div>
+
+        <label class="confirm-check">
+          <input id="report-confirm" type="checkbox" required />
+          <span>I confirm this pothole location and want to save this report to RoadAssist.</span>
+        </label>
+
+        <div id="report-error" class="camera-note error" role="alert" hidden></div>
+
+        <div style="display:flex; gap:10px; justify-content:flex-end;">
+          <button id="report-cancel" class="btn" type="button">Cancel</button>
+          <button id="report-submit" class="btn btn-primary" type="submit">Save Pothole Report</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script src="/roadassist/assets/vendor/leaflet/leaflet.js"></script>
-  <script src="/roadassist/assets/roadassist-camera.js"></script>
-  <script>
-  (()=>{
-    const $=id=>document.getElementById(id), map=L.map('map',{zoomControl:true}).setView([20.5937,78.9629],5);
-    const mapTiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);let tileErrors=0;
-    const routeLayer=L.layerGroup().addTo(map),hazardLayer=L.layerGroup().addTo(map);let gps=null,destination=null,route=null,steps=[],hazards=[],allIncidents=[],watchId=null,voice=true,active=false,progress=0,lastVoiceAt=0,announced={},results=$('results'),positionMarker=null,destinationMarker=null,routeMeters=0,routeLoading=false;
-    let cameraStream=null,cameraTimer=null,cameraBusy=false;
-    const cameraVideo=$('camera-video'),cameraOverlay=$('camera-overlay');
-    $('destination-title').textContent='Choose a destination';$('route-meta').textContent='Route time and verified nearby pothole reports appear here.';
-    const setStatus=t=>$('status').textContent=t,fmt=m=>m<1000?`${Math.max(0,Math.round(m))} m`:`${(m/1000).toFixed(1)} km`;
-    mapTiles.on('tileerror',()=>{tileErrors++;if(tileErrors>=3)$('map-feedback').hidden=false});mapTiles.on('tileload',()=>{tileErrors=0;$('map-feedback').hidden=true});$('map-retry').onclick=()=>{tileErrors=0;$('map-feedback').hidden=true;mapTiles.redraw();map.invalidateSize({pan:false})};
-    const refreshMapSize=()=>requestAnimationFrame(()=>map.invalidateSize({pan:false,debounceMoveend:true}));if('ResizeObserver'in window){new ResizeObserver(refreshMapSize).observe($('map').parentElement)}window.addEventListener('resize',refreshMapSize);
-    const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    function distance(a,b){const r=6371000,p=Math.PI/180,dl=(b.lat-a.lat)*p,dn=(b.lon-a.lon)*p,x=Math.sin(dl/2)**2+Math.cos(a.lat*p)*Math.cos(b.lat*p)*Math.sin(dn/2)**2;return 2*r*Math.asin(Math.sqrt(x))}
-    function bearing(a,b){const p=Math.PI/180,y=Math.sin((b.lon-a.lon)*p)*Math.cos(b.lat*p),x=Math.cos(a.lat*p)*Math.sin(b.lat*p)-Math.sin(a.lat*p)*Math.cos(b.lat*p)*Math.cos((b.lon-a.lon)*p);return(Math.atan2(y,x)*180/Math.PI+360)%360}
-    function setPositionMarker(latlng){if(!positionMarker)positionMarker=L.circleMarker(latlng,{radius:8,color:'#fff',weight:3,fillColor:'#3286e7',fillOpacity:1,pane:'markerPane'}).addTo(map);positionMarker.setLatLng(latlng)}
-    function nearest(ll){if(!route?.coords?.length)return{distance:Infinity,along:0,bearing:null};let best={distance:Infinity,along:0,bearing:null},walk=0;for(let i=1;i<route.coords.length;i++){const a=route.coords[i-1],b=route.coords[i],d=distance(a,b),lat0=(ll.lat+a.lat+b.lat)/3*Math.PI/180,kx=111320*Math.cos(lat0),ky=110540,ax=a.lon*kx,ay=a.lat*ky,bx=b.lon*kx,by=b.lat*ky,px=ll.lon*kx,py=ll.lat*ky,dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/(dx*dx+dy*dy||1))),q={lat:(ay+t*dy)/ky,lon:(ax+t*dx)/kx},gap=distance(ll,q);if(gap<best.distance)best={distance:gap,along:walk+d*t,bearing:bearing(a,b)};walk+=d}return best}
-    function speak(text){if(!voice||!window.speechSynthesis||Date.now()-lastVoiceAt<1700)return false;const u=new SpeechSynthesisUtterance(text);u.lang='en-IN';u.rate=1;window.speechSynthesis.speak(u);lastVoiceAt=Date.now();return true}
-    const maneuver=s=>{const m=s.maneuver||{},t=m.type||'continue',mod=m.modifier||'',v={turn:'Turn',fork:'Keep',merge:'Merge',roundabout:'Enter roundabout',exit:'Exit',continue:'Continue',arrive:'Arrive'}[t]||t;return `${v}${['turn','fork','merge'].includes(t)&&mod?' '+mod:''}${s.name?' onto '+s.name:''}`};
-    function drawHazards(){hazardLayer.clearLayers();$('hazard-count').textContent=hazards.length;for(const h of hazards){const marker=L.circleMarker([h.latitude,h.longitude],{radius:8,color:'#fff',weight:2,fillColor:'#d75049',fillOpacity:1}).addTo(hazardLayer);marker.bindPopup(`<strong>${esc(h.label)}</strong><br>${esc(h.size_label||'Unknown size')} · ${esc(h.status)}<br>${Number(h.latitude).toFixed(5)}, ${Number(h.longitude).toFixed(5)}${h.photo?`<br><img alt="Pothole evidence photo" style="width:190px;max-height:120px;object-fit:cover;margin-top:8px;border-radius:6px" src="data:image/jpeg;base64,${h.photo}"/>`:`<br><img alt="Illustrative pothole reference, not captured at this report" style="width:190px;max-height:120px;object-fit:cover;margin-top:8px;border-radius:6px" src="/roadassist/assets/pothole_reference.jpg"/>`}`)}renderHazards()}
-    function renderHazards(){const box=$('hazards');if(!hazards.length){box.innerHTML='<div class="empty">No pothole reports are stored within 150 m of this route.</div>';return}box.innerHTML=hazards.map(h=>{const d=gps?distance(gps,{lat:Number(h.latitude),lon:Number(h.longitude)}):distance(route?.origin||gps||{lat:Number(h.latitude),lon:Number(h.longitude)},{lat:Number(h.latitude),lon:Number(h.longitude)}),photo=h.photo?`data:image/jpeg;base64,${h.photo}`:'/roadassist/assets/pothole_reference.jpg';return `<article class="hazard" data-id="${esc(h.id)}"><div class="hazard-head"><div><div class="hazard-name">${esc(h.label)}${h.is_sample?'<span class="pill" style="margin-left:5px">UNVERIFIED</span>':''}</div><div class="hazard-sub">${esc(h.size_label||'Unknown size')} · ${esc(h.status)}</div></div><div class="hazard-distance">${fmt(d)} ${gps?'away':'from start'}</div></div>${photo?`<img class="hazard-photo" src="${photo}" alt="Illustrative pothole reference photo, not captured at this report"/>`:''}<div class="hazard-note">${esc(h.is_sample?'Illustrative photo · report location not field-verified.':h.photo?(h.notes||h.source||'Saved pothole report'):'Reference photo only · no photo uploaded for this report.')}<br>${Number(h.latitude).toFixed(5)}, ${Number(h.longitude).toFixed(5)}</div></article>`}).join('');box.querySelectorAll('.hazard').forEach(el=>el.onclick=()=>{const h=hazards.find(x=>String(x.id)===el.dataset.id);if(h)map.setView([h.latitude,h.longitude],17)})}
-    async function loadHazards(){try{const r=await fetch('/api/incidents');if(!r.ok)throw Error((await r.json()).error||'Database unavailable');const j=await r.json();allIncidents=(j.incidents||[]).filter(h=>!h.is_sample);hazards=[];drawHazards()}catch(e){$('hazards').innerHTML=`<div class="empty">Pothole database unavailable. ${esc(e.message)}</div>`;setStatus('Map is available, but road reports could not be loaded from the database.')}}
-    async function search(){const q=$('destination').value.trim();if(!q)return setStatus('Enter a destination to search.');$('search').disabled=true;results.style.display='block';results.innerHTML='<div class="result">Searching for places…</div>';try{const u=new URL('https://nominatim.openstreetmap.org/search');u.searchParams.set('format','jsonv2');u.searchParams.set('limit','5');u.searchParams.set('q',q);const r=await fetch(u,{headers:{Accept:'application/json'}});if(!r.ok)throw Error('Place search did not respond.');const places=await r.json();if(!places.length){results.innerHTML='<div class="result">No places found. Try a fuller address.</div>';return}results.innerHTML=places.map((p,i)=>`<div class="result" data-index="${i}">${esc(p.display_name)}</div>`).join('');results.querySelectorAll('.result[data-index]').forEach(el=>el.onclick=()=>{const p=places[Number(el.dataset.index)];destination={lat:Number(p.lat),lon:Number(p.lon),name:p.display_name};map.setView([destination.lat,destination.lon],15);destinationMarker?.remove();destinationMarker=L.marker([destination.lat,destination.lon]).addTo(map);$('destination-title').textContent=destination.name;$('route-button').disabled=false;$('start-button').disabled=false;$('route-meta').textContent='Destination selected. Preview the driving route.';results.style.display='none';route=null;hazards=[];drawHazards();steps=[];routeLayer.clearLayers();$('steps').innerHTML='<div class="empty">Preview the route to see turn instructions.</div>';setStatus('Destination selected. Preview the route or start driving.')})}catch(e){results.innerHTML=`<div class="result">${esc(e.message)}</div>`;setStatus('Place search failed. Check your connection.')}finally{$('search').disabled=false}}
-    function renderSteps(){const box=$('steps');if(!steps.length){box.innerHTML='<div class="empty">No turn instructions available for this route.</div>';return}box.innerHTML=steps.slice(0,12).map((s,i)=>`<div class="step"><span class="step-num">${i+1}</span><span>${esc(maneuver(s))}</span><span class="step-distance">${fmt(s.distance||0)}</span></div>`).join('')}
-    function updateGuidance(){if(!gps||!active||!route)return;const n=nearest(gps);progress=Math.max(progress,n.along);const step=steps.find(s=>s.routeAlong>progress+10);if(!step){$('banner-icon').textContent='✓';$('banner-text').textContent='You have arrived';$('banner-distance').textContent='';return}const d=Math.max(0,step.routeAlong-progress),mod=step.maneuver?.modifier||'';$('banner-icon').textContent=mod.includes('left')?'↰':mod.includes('right')?'↱':'↑';$('banner-text').textContent=maneuver(step);$('banner-distance').textContent=fmt(d);if(!['turn','fork','merge','roundabout','exit','arrive'].includes(step.maneuver?.type))return;const stage=d<=45?3:d<=180?2:d<=500?1:0;if(stage>step.voiceStage){const text=stage===3?`Turn now. ${maneuver(step)}.`:`In ${stage===1?'500':'200'} meters, ${maneuver(step)}.`;if(speak(text))step.voiceStage=stage}}
-    function updatePosition(pos){gps={lat:pos.coords.latitude,lon:pos.coords.longitude};setPositionMarker([gps.lat,gps.lon]);$('gps-pill').textContent='Live location';$('gps-pill').classList.add('live');map.panTo([gps.lat,gps.lon],{animate:true,duration:.25});renderHazards();if(active){updateGuidance();const along=nearest(gps).along;for(const h of hazards){const d=distance(gps,{lat:Number(h.latitude),lon:Number(h.longitude)});if(h.routeAlong<along-35||d>150)continue;const a=announced[h.id]||(announced[h.id]={});if(d<=50&&!a.near50&&speak('Pothole detected within 50 meters. Slow down.')){a.near150=true;a.near50=true;break}if(d<=150&&!a.near150&&speak('Pothole detected 150 meters ahead.')){a.near150=true;break}}}}
-    function locate(){if(!navigator.geolocation)return setStatus('This device does not provide location.');navigator.geolocation.getCurrentPosition(p=>{updatePosition(p);map.setView([gps.lat,gps.lon],16);setStatus('Current location found.')},()=>setStatus('Location permission was denied or the location is unavailable.'),{enableHighAccuracy:true,timeout:15000,maximumAge:5000})}
-    async function buildRoute(){if(!destination)return setStatus('Select a destination first.');const origin=gps;if(!origin){locateAndRoute();return}if(routeLoading)return;routeLoading=true;$('route-button').disabled=true;setStatus('Finding a driving route…');try{const url=`https://router.project-osrm.org/route/v1/driving/${origin.lon},${origin.lat};${destination.lon},${destination.lat}?overview=full&geometries=geojson&steps=true&alternatives=false`;const r=await fetch(url);const j=await r.json();if(!r.ok||j.code!=='Ok'||!j.routes?.length)throw Error('No driving route was found.');const routeData=j.routes[0];route={coords:routeData.geometry.coordinates.map(c=>({lon:c[0],lat:c[1]})),origin:{...origin}};routeMeters=routeData.distance;progress=0;announced={};steps=(routeData.legs||[]).flatMap(l=>l.steps||[]).map(s=>({...s,voiceStage:0,routeAlong:nearest({lat:s.maneuver?.location?.[1]??origin.lat,lon:s.maneuver?.location?.[0]??origin.lon}).along})).filter(s=>s.maneuver?.type!=='depart');hazards=allIncidents.map(h=>{const n=nearest({lat:Number(h.latitude),lon:Number(h.longitude)});return{...h,routeGap:n.distance,routeAlong:n.along}}).filter(h=>h.routeGap<=150);routeLayer.clearLayers();L.polyline(route.coords.map(c=>[c.lat,c.lon]),{color:'#fff',weight:10,opacity:.95}).addTo(routeLayer);L.polyline(route.coords.map(c=>[c.lat,c.lon]),{color:'#3978ef',weight:6,opacity:.95}).addTo(routeLayer);map.fitBounds(L.latLngBounds(route.coords.map(c=>[c.lat,c.lon])).pad(.14));const km=(routeData.distance/1000).toFixed(1),mins=Math.round(routeData.duration/60);$('route-meta').textContent=`${km} km · about ${mins} min · driving route`;$('start-button').disabled=false;renderSteps();drawHazards();setStatus(`${hazards.length} saved pothole report(s) are within 150 m of this route.`);if(active)updateGuidance()}catch(e){setStatus(`Route could not be built: ${e.message}`)}finally{routeLoading=false;$('route-button').disabled=false}}
-    function locateAndRoute(){if(!navigator.geolocation)return setStatus('Live location is needed to create the route.');setStatus('Waiting for location to build your route…');navigator.geolocation.getCurrentPosition(p=>{updatePosition(p);buildRoute()},()=>setStatus('Allow location to start driving.'),{enableHighAccuracy:true,timeout:15000})}
-    function start(){if(!destination)return setStatus('Select a destination first.');if(!navigator.geolocation)return setStatus('Live location is needed for driving guidance.');active=true;$('workspace').classList.add('driving');refreshMapSize();$('start-button').hidden=true;$('stop-button').hidden=false;speak('RoadAssist navigation started. Turn guidance and pothole alerts are on.');watchId=navigator.geolocation.watchPosition(updatePosition,e=>{setStatus('Live location was lost. Check device location settings.');stop()}, {enableHighAccuracy:true,maximumAge:1000,timeout:15000});if(!route)locateAndRoute();else if(gps)updateGuidance();setStatus('Driving guidance started. Follow the map and voice prompts.')}
-    function paintCameraBoxes(boxes){const w=cameraVideo.videoWidth,h=cameraVideo.videoHeight;if(!w||!h)return;cameraOverlay.width=w;cameraOverlay.height=h;const ctx=cameraOverlay.getContext('2d');ctx.clearRect(0,0,w,h);ctx.font=`${Math.max(15,Math.round(w/38))}px system-ui`;ctx.lineWidth=Math.max(3,w/240);for(const b of boxes){ctx.strokeStyle='#35f07c';ctx.fillStyle='#35f07c';ctx.strokeRect(b.x,b.y,b.w,b.h);const label=`Pothole ${Math.round(b.confidence*100)}% · ${b.size} · ${b.pxW}×${b.pxH}px`;const textW=ctx.measureText(label).width,pad=7,barH=Math.max(23,w/22),left=Math.max(0,b.x),top=Math.max(0,b.y-barH);ctx.fillRect(left,top,textW+pad*2,barH);ctx.fillStyle='#10231f';ctx.fillText(label,left+pad,top+barH*.69)}}
-    async function scanCameraFrame(){if(cameraBusy||!cameraStream||cameraVideo.readyState<2)return;cameraBusy=true;try{const boxes=await window.RoadAssistVision.detect(cameraVideo);paintCameraBoxes(boxes);$('camera-status').textContent=boxes.length?`${boxes.length} pothole${boxes.length===1?'':'s'} detected`:'Scanning · no pothole in this frame';$('camera-note').classList.remove('error')}catch(error){$('camera-status').textContent='Detection paused';paintCameraBoxes([]);$('camera-note').textContent='Camera detection error: '+error.message;$('camera-note').classList.add('error');$('camera-retry').hidden=false}finally{cameraBusy=false}}
-    async function startDetection(){const retry=$('camera-retry');if(cameraTimer){clearInterval(cameraTimer);cameraTimer=null}retry.hidden=true;$('camera-status').textContent='Loading detector';$('camera-note').textContent='Loading the pothole detector on this phone. The model downloads once; camera frames stay on this device.';try{await window.RoadAssistVision.initialize(message=>{$('camera-status').textContent=message});$('camera-note').textContent='Pothole detector is ready. Camera frames stay on this phone.';$('camera-note').classList.remove('error');cameraTimer=setInterval(scanCameraFrame,1000);scanCameraFrame()}catch(error){$('camera-status').textContent='Camera preview · detector unavailable';$('camera-note').textContent=`${error.message} Keep the page open and retry when the connection is available.`;$('camera-note').classList.add('error');retry.hidden=false}}
-    async function startCamera(){if(cameraStream){stopCamera();return}if(!navigator.mediaDevices?.getUserMedia){$('camera-note').textContent='Camera access needs this site open over HTTPS.';$('camera-note').classList.add('error');$('camera-dock').hidden=false;return}const button=$('camera-toggle');button.disabled=true;$('camera-dock').hidden=false;$('camera-status').textContent='Requesting rear camera';$('camera-note').textContent='Allow camera access to start the on-device pothole detector.';try{cameraStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});cameraVideo.srcObject=cameraStream;await cameraVideo.play();button.textContent='Stop camera';button.setAttribute('aria-pressed','true');await startDetection()}catch(error){if(cameraStream){cameraStream.getTracks().forEach(track=>track.stop());cameraStream=null}cameraVideo.srcObject=null;$('camera-status').textContent='Camera unavailable';$('camera-note').textContent=`${error.message} Check camera permission and connection.`;$('camera-note').classList.add('error');button.textContent='Car Camera';button.setAttribute('aria-pressed','false')}finally{button.disabled=false}}
-    function stopCamera(){if(cameraTimer){clearInterval(cameraTimer);cameraTimer=null}if(cameraStream){cameraStream.getTracks().forEach(track=>track.stop());cameraStream=null}cameraVideo.srcObject=null;const ctx=cameraOverlay.getContext('2d');ctx.clearRect(0,0,cameraOverlay.width,cameraOverlay.height);$('camera-dock').hidden=true;$('camera-toggle').textContent='Car Camera';$('camera-toggle').setAttribute('aria-pressed','false');$('camera-status').textContent='Camera off';$('camera-note').classList.remove('error')}
-    function stop(){active=false;$('workspace').classList.remove('driving');if(gps)setPositionMarker([gps.lat,gps.lon]);refreshMapSize();$('start-button').hidden=false;$('stop-button').hidden=true;if(watchId!==null){navigator.geolocation.clearWatch(watchId);watchId=null}window.speechSynthesis?.cancel();setStatus('Driving stopped. Route preview remains on the map.')}
-    $('search').onclick=search;$('destination').onkeydown=e=>{if(e.key==='Enter')search()};$('route-button').onclick=buildRoute;$('start-button').onclick=start;$('stop-button').onclick=stop;$('locate-button').onclick=locate;$('camera-toggle').onclick=startCamera;$('camera-close').onclick=stopCamera;$('camera-retry').onclick=()=>{if(cameraStream)startDetection();else startCamera()};$('voice-toggle').onclick=()=>{voice=!voice;$('voice-toggle').textContent=voice?'Voice on':'Voice off';$('voice-toggle').setAttribute('aria-pressed',String(voice));if(!voice)window.speechSynthesis?.cancel()};document.addEventListener('click',e=>{if(!e.target.closest('.search-line'))results.style.display='none'});window.addEventListener('pagehide',stopCamera);
-    loadHazards();
-  })();
-  </script>
+  <script src="/roadassist/assets/roadassist-camera.js?v=3"></script>
+  <script type="module" src="/roadassist/assets/app.js?v=3"></script>
 </body>
 </html>
